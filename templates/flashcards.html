@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}فلش‌کارت | {{ app_name }}{% endblock %}
+{% block page_title %}فلش‌کارت هوشمند{% endblock %}
+{% block page_subtitle %}اصطلاحات مهم را بساز و با کلیک، پاسخ را ببین{% endblock %}
+
+{% block content %}
+{% if not documents %}
+  <section class="card"><div class="empty">
+    <p>برای ساخت فلش‌کارت ابتدا یک جزوه PDF بارگذاری کنید.</p>
+    <a class="btn btn-primary" href="/notes">بارگذاری جزوه</a>
+  </div></section>
+{% else %}
+
+{% if request.query_params.get('created') %}<div class="alert alert-success">فلش‌کارت ذخیره شد.</div>{% endif %}
+{% if request.query_params.get('error') %}<div class="alert alert-error">متن کارت خالی است. صورت سؤال و پاسخ را پر کنید.</div>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>کارت‌های این جزوه</h2>
+    <span class="tag {% if ai_provider == 'mock' %}tag-soft{% endif %}">مدل: {{ ai_provider }}</span>
+  </div>
+
+  <div class="summ-form">
+    <label class="field grow">
+      <span>جزوه</span>
+      <select id="docSelect">
+        {% for doc in documents %}
+          <option value="{{ doc.id }}" {% if selected and selected.id == doc.id %}selected{% endif %}>
+            {{ doc.title }} — {{ doc.page_count }} صفحه
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>تعداد کارت</span>
+      <select id="countSelect">
+        {% for n in [4, 6, 10, 15] %}<option value="{{ n }}" {% if n == 6 %}selected{% endif %}>{{ n }} کارت</option>{% endfor %}
+      </select>
+    </label>
+    <div class="field">
+      <span>نمایش</span>
+      <div class="segmented">
+        <a class="seg {% if not only_difficult %}is-on{% endif %}" href="/flashcards?doc_id={{ selected.id }}">همه</a>
+        <a class="seg {% if only_difficult %}is-on{% endif %}" href="/flashcards?doc_id={{ selected.id }}&only_difficult=1">فقط دشوار</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="summ-actions">
+    <button class="btn btn-primary" id="generateBtn">ساخت خودکار کارت</button>
+    <button class="btn btn-ghost" id="addToggle">افزودن دستی</button>
+    <span class="muted" id="cardStatus">{{ cards|length }} کارت</span>
+  </div>
+
+  <form class="manual-card" id="manualForm" method="post" action="/flashcards/add" hidden>
+    <input type="hidden" name="document_id" value="{{ selected.id }}">
+    <label class="field">
+      <span>روی کارت (سؤال / اصطلاح)</span>
+      <input type="text" name="front" maxlength="300" placeholder="مثلا: تفاوت صف و پشته چیست؟" required>
+    </label>
+    <label class="field">
+      <span>پشت کارت (پاسخ)</span>
+      <textarea name="back" rows="3" maxlength="1000" placeholder="پاسخ کوتاه و دقیق" required></textarea>
+    </label>
+    <button class="btn btn-primary btn-sm" type="submit">ذخیره کارت</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>مرور کارت‌ها</h2>
+    <span class="muted">روی هر کارت کلیک کن تا پاسخ را ببینی</span>
+  </div>
+  {% if cards %}
+    <div class="card-grid">
+      {% for card in cards %}
+        <div class="fcard" data-id="{{ card.id }}">
+          <div class="fcard-inner">
+            <div class="fcard-face fcard-front">
+              <span class="fcard-label">سؤال</span>
+              <p>{{ card.front }}</p>
+              <span class="flip-hint">برای دیدن پاسخ کلیک کن</span>
+            </div>
+            <div class="fcard-face fcard-back">
+              <span class="fcard-label">پاسخ</span>
+              <p>{{ card.back }}</p>
+            </div>
+          </div>
+          <div class="fcard-actions">
+            <form method="post" action="/flashcards/{{ card.id }}/toggle">
+              <button class="btn btn-sm {% if card.is_difficult %}btn-danger{% else %}btn-ghost{% endif %}" type="submit">
+                {% if card.is_difficult %}دشوار ✓{% else %}علامت دشوار{% endif %}
+              </button>
+            </form>
+            <form method="post" action="/flashcards/{{ card.id }}/delete" onsubmit="return confirm('این کارت حذف شود؟');">
+              <button class="btn btn-ghost btn-sm" type="submit">حذف</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <p>{% if only_difficult %}هیچ کارتی به‌عنوان دشوار علامت نخورده است.{% else %}هنوز فلش‌کارتی برای این جزوه ساخته نشده.{% endif %}</p>
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const generateBtn = document.getElementById('generateBtn');
+const cardStatus = document.getElementById('cardStatus');
+const docSelect = document.getElementById('docSelect');
+
+docSelect && docSelect.addEventListener('change', () => {
+  window.location.href = '/flashcards?doc_id=' + docSelect.value;
+});
+
+document.getElementById('addToggle') && document.getElementById('addToggle').addEventListener('click', () => {
+  const form = document.getElementById('manualForm');
+  form.hidden = !form.hidden;
+  if (!form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+generateBtn && generateBtn.addEventListener('click', async () => {
+  generateBtn.disabled = true;
+  cardStatus.textContent = 'در حال ساخت کارت از متن جزوه…';
+  try {
+    const res = await fetch('/api/flashcards/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        document_id: Number(docSelect.value),
+        count: Number(document.getElementById('countSelect').value)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'خطا در ساخت فلش‌کارت');
+    cardStatus.textContent = `${data.created} کارت ساخته شد؛ در حال بازخوانی…`;
+    window.location.reload();
+  } catch (err) {
+    cardStatus.textContent = err.message;
+    generateBtn.disabled = false;
+  }
+});
+
+document.querySelectorAll('.fcard').forEach(card => {
+  card.querySelector('.fcard-inner').addEventListener('click', () => card.classList.toggle('flipped'));
+});
+</script>
+{% endblock %}

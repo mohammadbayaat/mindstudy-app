@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}MindStudy — دستیار مطالعه هوشمند: خلاصه‌سازی جزوه، پرسش و پاسخ از متن درس، ساخت آزمون و فلش‌کارت خودکار و برنامه‌ریزی مطالعه.{% endblock %}">
+  <meta name="robots" content="index, follow">
+  <meta property="og:title" content="{% block og_title %}{{ app_name }}{% endblock %}">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:description" content="دستیار مطالعه هوشمند: خلاصه، آزمون، فلش‌کارت و برنامه‌ی مطالعه از روی جزوه‌های تو.">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body class="auth-body">
+  <div class="auth-wrap">
+    <section class="auth-side">
+      <div class="brand">
+        <div class="brand-logo">M</div>
+        <div class="brand-text"><strong>{{ app_name }}</strong><span>دستیار مطالعه هوشمند</span></div>
+      </div>
+      <h2>جزوه‌هایت را بده،<br>یادگیری را هوشمند کن.</h2>
+      <ul class="auth-features">
+        <li>خلاصه‌سازی خودکار جزوه‌های PDF</li>
+        <li>پرسش و پاسخ از متن همان جزوه</li>
+        <li>ساخت آزمون و فلش‌کارت از مطالب</li>
+        <li>پیگیری پیشرفت مطالعه</li>
+      </ul>
+      <p class="auth-note">پروژه دانشگاهی — نسخه MVP</p>
+    </section>
+
+    <section class="auth-card">
+      <h1>{% block heading %}{% endblock %}</h1>
+      <p class="auth-sub">{% block sub %}{% endblock %}</p>
+
+      {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+      {% block form %}{% endblock %}
+    </section>
+  </div>
+</body>
+</html>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}گزارش پیشرفت | {{ app_name }}{% endblock %}
+{% block page_title %}گزارش پیشرفت{% endblock %}
+{% block page_subtitle %}آمار مطالعه، نمرات آزمون‌ها و مباحثی که باید بیشتر کار کنی{% endblock %}
+
+{% block content %}
+<section class="stat-grid stat-grid-5">
+  <div class="card stat">
+    <span class="stat-label">جزوه‌ها</span>
+    <strong class="stat-value">{{ doc_count }}</strong>
+    <span class="stat-hint">{{ page_count }} صفحه در مجموع</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">آزمون‌های داده‌شده</span>
+    <strong class="stat-value">{{ quiz_count }}</strong>
+    <span class="stat-hint">میانگین: {{ average }}٪</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">بهترین نمره</span>
+    <strong class="stat-value">{{ best }}٪</strong>
+    <span class="stat-hint">از {{ quiz_count }} آزمون</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">سؤال از دستیار</span>
+    <strong class="stat-value">{{ question_count }}</strong>
+    <span class="stat-hint">{{ summary_count }} خلاصه ساخته‌شده</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">زمان مطالعه برنامه‌ریزی‌شده</span>
+    <strong class="stat-value">{{ study.minutes_done }}</strong>
+    <span class="stat-hint">{{ study.sessions_done }} جلسه انجام‌شده{% if study.overdue %} · {{ study.overdue }} عقب‌افتاده{% endif %}</span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>روند نمرات</h2><span class="muted">هشت آزمون آخر</span></div>
+    {% if recent %}
+      <div class="chart">
+        {% for result in recent %}
+          <div class="bar-col" title="{{ result.score }}٪">
+            <div class="bar" style="height: {{ result.score if result.score > 4 else 4 }}%"></div>
+            <span class="bar-label">{{ result.score|int }}٪</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty"><p>هنوز آزمونی نداده‌اید.</p><a class="btn btn-primary" href="/quiz">ساخت اولین آزمون</a></div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>فلش‌کارت‌ها</h2></div>
+    <div class="mini-stats">
+      <div class="mini"><strong>{{ card_count }}</strong><span>کل کارت‌ها</span></div>
+      <div class="mini mini-warn"><strong>{{ difficult_count }}</strong><span>علامت‌خورده دشوار</span></div>
+    </div>
+    <div class="weak-block">
+      <h3>مباحث ضعیف (از پاسخ‌های نادرست)</h3>
+      {% if weak_topics %}
+        <div class="tags">
+          {% for item in weak_topics %}
+            <span class="chip chip-warn">{{ item.term }} × {{ item.count }}</span>
+          {% endfor %}
+        </div>
+        <p class="muted">واژه‌هایی که در بیشترین تعداد پاسخ نادرست تکرار شده‌اند.</p>
+      {% else %}
+        <p class="muted">هنوز داده‌ای برای تحلیل وجود ندارد. یک آزمون بدهید.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>آزمون‌های اخیر</h2><a class="link" href="/quiz">آزمون تازه</a></div>
+  {% if history %}
+    <div class="table">
+      <div class="table-head" style="grid-template-columns: 1fr 100px 90px 110px">
+        <span>جزوه</span><span>تاریخ</span><span>نمره</span><span>عملیات</span>
+      </div>
+      {% for item in history %}
+        <div class="table-row" style="grid-template-columns: 1fr 100px 90px 110px">
+          <span>{{ item.document_title }}</span>
+          <span class="muted">{{ item.result.created_at|jdate }}</span>
+          <span><strong class="score-pill">{{ item.result.score }}٪</strong></span>
+          <span><a class="btn btn-ghost btn-sm" href="/quiz/result/{{ item.quiz_id }}">مشاهده</a></span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><p>هنوز آزمونی ثبت نشده است.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

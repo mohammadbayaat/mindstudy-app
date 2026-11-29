@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}جزوه‌های من | {{ app_name }}{% endblock %}
+{% block page_title %}جزوه‌های من{% endblock %}
+{% block page_subtitle %}فایل‌های PDF خود را بارگذاری، جست‌وجو و مدیریت کنید{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if uploaded %}<div class="alert alert-success">جزوه با موفقیت بارگذاری و متن آن استخراج شد.</div>{% endif %}
+{% if partial %}
+  <div class="alert alert-warning">
+    متن این فایل با کیفیت کامل استخراج نشد (فونت PDF غیراستاندارد است).
+    خلاصه و پاسخ‌ها ممکن است ناقص باشند؛ در صورت امکان فایل را از منبع اصلی با فونت استاندارد دریافت کنید.
+  </div>
+{% endif %}
+{% if request.query_params.get('deleted') %}<div class="alert alert-success">جزوه حذف شد.</div>{% endif %}
+{% if indexed and indexed != 'off' %}<div class="alert alert-success">جست‌وجوی معنایی این جزوه آماده شد ({{ indexed }} بخش بردارگیری شد).</div>{% endif %}
+{% if indexed == 'off' %}<div class="alert alert-warning">جست‌وجوی معنایی خاموش است. برای فعال کردن، EMBEDDING_PROVIDER=local را در فایل .env بگذارید.</div>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>بارگذاری جزوه جدید</h2>
+    <span class="muted">حداکثر {{ max_upload_mb }} مگابایت · PDF متنی</span>
+  </div>
+  <form method="post" action="/notes/upload" enctype="multipart/form-data" class="upload-form">
+    <label class="dropzone" id="dropzone">
+      <input type="file" name="file" accept="application/pdf,.pdf" required id="fileInput">
+      <div class="dz-inner">
+        <span class="dz-icon">⬆</span>
+        <strong id="dzTitle">فایل PDF را اینجا رها کنید یا کلیک کنید</strong>
+        <small id="dzHint">متن فایل استخراج و برای خلاصه‌سازی و پرسش‌وپاسخ آماده می‌شود</small>
+      </div>
+    </label>
+    <div class="upload-row">
+      <label class="field grow">
+        <span>عنوان جزوه (اختیاری)</span>
+        <input type="text" name="title" maxlength="120" placeholder="مثلا جزوه فصل ۳ — ساختمان داده">
+      </label>
+      <button type="submit" class="btn btn-primary">بارگذاری</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>فهرست جزوه‌ها ({{ documents|length|fa_digits }})</h2>
+    <form method="get" action="/notes" class="search-form">
+      <input type="search" name="q" value="{{ query }}" placeholder="جست‌وجو در نام و متن جزوه‌ها...">
+      <button class="btn btn-ghost" type="submit">جست‌وجو</button>
+    </form>
+  </div>
+
+  {% if content_hits %}
+  <div class="content-hits">
+    <h3>یافته‌ها در متن جزوه‌ها ({{ content_hits|length|fa_digits }})</h3>
+    {% for hit in content_hits %}
+      <a class="hit" href="/notes?doc_id={{ hit.document.id }}&q={{ query|urlencode }}&chunk={{ hit.chunk_id }}#chunk-{{ hit.chunk_id }}">
+        <span class="hit-meta">{{ hit.document.title }} · صفحه {{ hit.page|fa_digits }}{% if hit.count > 1 %} · {{ hit.count|fa_digits }} بار{% endif %}</span>
+        <p>{% for part in hit.snippet|hl(query) %}{% if part.m %}<mark>{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}</p>
+      </a>
+    {% endfor %}
+    <p class="muted small">روی هر یافته بزن تا همان صفحه از جزوه باز شود و واژه در متن مشخص شود.</p>
+  </div>
+{% elif query %}
+  <p class="muted" style="margin-bottom:12px">هیچ متنی داخل جزوه‌ها با «{{ query }}» پیدا نشد.</p>
+{% endif %}
+
+{% if documents %}
+    <div class="table">
+      <div class="table-head">
+        <span>عنوان</span><span>صفحات</span><span>تاریخ</span><span>عملیات</span>
+      </div>
+      {% for doc in documents %}
+        <div class="table-row {% if selected and selected.id == doc.id %}is-selected{% endif %}">
+          <span class="cell-title">
+            <span class="doc-icon">PDF</span>
+            <span>
+              <a href="/notes?doc_id={{ doc.id }}">{{ doc.title }}</a>
+              <small>{{ doc.original_filename }}</small>
+            </span>
+          </span>
+          <span>{{ doc.page_count }}</span>
+          <span class="muted">{{ doc.created_at|jdate }}</span>
+          <span class="row-actions">
+            <a class="btn btn-ghost btn-sm" href="/notes?doc_id={{ doc.id }}">جزئیات</a>
+            {% if embedding.enabled %}
+            <form method="post" action="/notes/{{ doc.id }}/reindex">
+              <button class="btn btn-ghost btn-sm" type="submit" title="ساخت بردار برای جست‌وجوی معنایی">⟳ معنایی</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/notes/{{ doc.id }}/delete" onsubmit="return confirm('این جزوه و متن استخراج‌شده‌اش حذف شود؟');">
+              <button class="btn btn-danger btn-sm" type="submit">حذف</button>
+            </form>
+          </span>
+        </div>
+        {% if selected and selected.id == doc.id %}
+          <div class="doc-detail">
+            <div class="detail-meta">
+              <span>نام فایل: <strong>{{ selected.original_filename }}</strong></span>
+              <span>صفحات: <strong>{{ selected.page_count }}</strong></span>
+              <span>کاراکتر استخراج‌شده: <strong>{{ "{:,}".format(selected.char_count) }}</strong></span>
+            </div>
+            <p class="muted small">
+              {% if embedding.enabled %}
+                جست‌وجوی معنایی فعال است ({{ embedding.provider }} · {{ embedding.model }})
+              {% else %}
+                جست‌وجوی معنایی خاموش است؛ بازیابی فقط با کلیدواژه انجام می‌شود.
+              {% endif %}
+            </p>
+            <h3>{% if request.query_params.get('chunk') %}نتیجهٔ جست‌وجو و متن جزوه{% else %}پیش‌نمایش متن (بخش‌های اول){% endif %}</h3>
+            {% for chunk in chunks %}
+              {% set is_target = request.query_params.get('chunk') and request.query_params.get('chunk')|int == chunk.id %}
+              <div class="chunk{% if is_target %} is-hit{% endif %}" id="chunk-{{ chunk.id }}">
+                <span class="chunk-page">صفحه {{ chunk.page_number }}</span>
+                {% if is_target %}<span class="chunk-flag">این همان جایی است که «{{ query }}» آمده</span>{% endif %}
+                {% set text = chunk.content[:420] %}
+                <p>{% if query %}{% for part in text|hl(query) %}{% if part.m %}<mark>{{ part.t }}</mark>{% else %}{{ part.t }}{% endif %}{% endfor %}{% else %}{{ text }}{% endif %}{% if chunk.content|length > 420 %}…{% endif %}</p>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <p>{% if query %}نتیجه‌ای برای «{{ query }}» پیدا نشد.{% else %}هنوز جزوه‌ای بارگذاری نکرده‌اید.{% endif %}</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const input = document.getElementById('fileInput');
+  const zone = document.getElementById('dropzone');
+  const titleEl = document.getElementById('dzTitle');
+  input.addEventListener('change', () => {
+    if (input.files.length) {
+      titleEl.textContent = input.files[0].name;
+      zone.classList.add('has-file');
+    }
+  });
+  ['dragover','dragenter'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('is-drag'); }));
+  ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('is-drag'); }));
+  zone.addEventListener('drop', e => {
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
+    }
+  });
+</script>
+{% endblock %}

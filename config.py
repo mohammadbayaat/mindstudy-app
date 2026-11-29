@@ -1,0 +1,63 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent
+ENV_FILE = BASE_DIR / ".env"
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(ENV_FILE), env_file_encoding="utf-8", extra="ignore"
+    )
+
+    secret_key: str = "dev-secret-key-change-in-env"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24 * 7
+    cookie_name: str = "mindstudy_token"
+
+    database_url: str = "sqlite:///./mindstudy.db"
+    upload_dir: str = "uploads"
+    max_upload_mb: int = 10
+    max_pages: int = 200
+
+    ai_provider: str = "mock"  # mock | gemini | openai_compat
+    ai_api_key: str = ""
+    ai_model: str = "gemini-3.8-flash"
+    ai_base_url: str = "https://openrouter.ai/api/v1"
+    ai_timeout_seconds: int = 60
+
+    chunk_size: int = 1200
+    chunk_overlap: int = 200
+    max_context_chars: int = 6000
+    qa_top_k: int = 4
+
+    embedding_provider: str = "none"  # none | local | gemini | openai_compat | hash
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embedding_min_cosine: float = 0.30
+    embedding_weight: float = 0.35
+
+    synonym_expansion: bool = True
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    def model_post_init(self, __context) -> None:
+        # Keep relative paths anchored to the project folder, not the shell CWD.
+        prefix = "sqlite:///"
+        if self.database_url.startswith(prefix):
+            target = Path(self.database_url[len(prefix) :])
+            if str(target) != ":memory:" and not target.is_absolute():
+                object.__setattr__(
+                    self, "database_url", prefix + str((BASE_DIR / target).resolve())
+                )
+        upload = Path(self.upload_dir)
+        if not upload.is_absolute():
+            object.__setattr__(self, "upload_dir", str((BASE_DIR / upload).resolve()))
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+settings = get_settings()

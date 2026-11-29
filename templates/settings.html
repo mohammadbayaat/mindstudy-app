@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}تنظیمات | {{ app_name }}{% endblock %}
+{% block page_title %}تنظیمات حساب{% endblock %}
+{% block page_subtitle %}مشخصات، رمز عبور و اطلاعات حساب خود را مدیریت کنید{% endblock %}
+
+{% block content %}
+{% if saved == 'profile' %}<div class="alert alert-success">مشخصات حساب به‌روزرسانی شد.</div>{% endif %}
+{% if saved == 'password' %}<div class="alert alert-success">رمز عبور با موفقیت تغییر کرد.</div>{% endif %}
+{% if error == 'email' %}<div class="alert alert-error">ایمیل وارد‌شده معتبر نیست.</div>{% endif %}
+{% if error == 'email_taken' %}<div class="alert alert-error">این ایمیل قبلا برای حساب دیگری ثبت شده است.</div>{% endif %}
+{% if error == 'current' %}<div class="alert alert-error">رمز عبور فعلی درست نیست.</div>{% endif %}
+{% if error == 'mismatch' %}<div class="alert alert-error">رمز جدید و تکرار آن یکسان نیستند.</div>{% endif %}
+{% if error == 'weak' %}<div class="alert alert-error">رمز جدید باید حداقل ۸ کاراکتر باشد.</div>{% endif %}
+{% if error == 'same' %}<div class="alert alert-error">رمز جدید با رمز فعلی یکسان است.</div>{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>مشخصات حساب</h2></div>
+    <form method="post" action="/settings/profile" class="form">
+      <label class="field">
+        <span>نام کاربری (قابل تغییر نیست)</span>
+        <input type="text" value="{{ user.username }}" disabled>
+      </label>
+      <label class="field">
+        <span>نام و نام خانوادگی</span>
+        <input type="text" name="full_name" value="{{ user.full_name or '' }}" maxlength="120" placeholder="مثلا سارا محمدی">
+      </label>
+      <label class="field">
+        <span>ایمیل</span>
+        <input type="email" name="email" value="{{ user.email }}" maxlength="255" required>
+      </label>
+      <button class="btn btn-primary" type="submit">ذخیره مشخصات</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>تغییر رمز عبور</h2></div>
+    <form method="post" action="/settings/password" class="form">
+      <label class="field">
+        <span>رمز عبور فعلی</span>
+        <input type="password" name="current_password" required autocomplete="current-password">
+      </label>
+      <label class="field">
+        <span>رمز عبور جدید</span>
+        <input type="password" name="new_password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="حداقل ۸ کاراکتر">
+      </label>
+      <label class="field">
+        <span>تکرار رمز جدید</span>
+        <input type="password" name="confirm_password" required minlength="8" maxlength="72" autocomplete="new-password">
+      </label>
+      <button class="btn btn-primary" type="submit">تغییر رمز</button>
+    </form>
+    <p class="muted" style="margin-top:12px">برای امنیت، تغییر رمز بدون وارد کردن رمز فعلی امکان‌پذیر نیست.</p>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>اطلاعات حساب</h2></div>
+  <div class="detail-meta">
+    <span>شناسه کاربر: <strong>{{ user.id }}</strong></span>
+    <span>تاریخ عضویت: <strong>{{ user.created_at|jdate }}</strong></span>
+    <span>نوع احراز هویت: <strong>JWT در کوکی HttpOnly</strong></span>
+    <span>الگوریتم هش رمز: <strong>bcrypt</strong></span>
+  </div>
+  <div class="summ-actions">
+    <a class="btn btn-ghost" href="/logout">خروج از حساب</a>
+  </div>
+</section>
+{% endblock %}

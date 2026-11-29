@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------
+# ---------------------------------------------------------------
+services:
+  - type: web
+    name: mindstudy
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install --upgrade pip && pip install -r requirements-prod.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+
+      - key: SECRET_KEY
+        generateValue: true
+
+      - key: AI_PROVIDER
+        value: mock
+      - key: EMBEDDING_PROVIDER
+        value: none
+
+      #   value: sqlite:///./mindstudy.db
+      #
+      #   DATABASE_URL = postgresql+psycopg://USER:PASSWORD@HOST/DBNAME?sslmode=require
+      - key: DATABASE_URL
+        value: sqlite:///./mindstudy.db
+      - key: UPLOAD_DIR
+        value: uploads

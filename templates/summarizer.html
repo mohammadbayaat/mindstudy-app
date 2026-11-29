@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}خلاصه‌ساز | {{ app_name }}{% endblock %}
+{% block page_title %}خلاصه‌ساز هوشمند{% endblock %}
+{% block page_subtitle %}نکات کلیدی، مفاهیم مهم و خلاصه‌ی ساختاریافته از جزوه‌ی شما{% endblock %}
+
+{% block content %}
+{% if not documents %}
+  <section class="card">
+    <div class="empty">
+      <p>برای خلاصه‌سازی ابتدا یک جزوه PDF بارگذاری کنید.</p>
+      <a class="btn btn-primary" href="/notes">بارگذاری جزوه</a>
+    </div>
+  </section>
+{% else %}
+<section class="card">
+  <div class="card-head"><h2>تنظیمات خلاصه</h2>
+    <span class="tag {% if ai_provider == 'mock' %}tag-soft{% endif %}">مدل: {{ ai_provider }}</span>
+  </div>
+
+  <form method="get" action="/summarizer" class="summ-form" id="summForm">
+    <label class="field grow">
+      <span>انتخاب جزوه</span>
+      <select name="doc_id" onchange="document.getElementById('summForm').submit()">
+        {% for doc in documents %}
+          <option value="{{ doc.id }}" {% if selected and selected.id == doc.id %}selected{% endif %}>
+            {{ doc.title }} — {{ doc.page_count }} صفحه
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <div class="field">
+      <span>میزان جزئیات</span>
+      <div class="segmented" role="group">
+        {% for key, meta in levels.items() %}
+          <a class="seg {% if level == key %}is-on{% endif %}"
+             href="/summarizer?doc_id={{ selected.id }}&level={{ key }}">{{ meta.label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </form>
+
+  <div class="summ-actions">
+    <button class="btn btn-primary" id="runBtn" data-doc="{{ selected.id if selected else '' }}" data-level="{{ level }}">
+      <span class="btn-label">تولید خلاصه</span>
+    </button>
+    <button class="btn btn-ghost" id="regenBtn" title="نتیجه‌ی ذخیره‌شده نادیده گرفته می‌شود">تولید مجدد</button>
+    <span class="muted" id="statusText"></span>
+  </div>
+</section>
+
+<section class="card" id="outputCard">
+  <div class="card-head">
+    <h2>خروجی خلاصه</h2>
+    <button class="btn btn-ghost btn-sm" id="copyBtn" hidden>کپی متن</button>
+    {% if summary_html %}
+      <a class="btn btn-ghost btn-sm" href="/summarizer/export?doc_id={{ selected.id }}&level={{ level }}">دانلود متنی</a>
+    {% endif %}
+  </div>
+  {% if summary_html %}
+    <div class="summary-body" id="summaryBody">{{ summary_html|safe }}</div>
+    <div class="cached-note">این خلاصه از حافظه‌ی برنامه خوانده شد (بدون درخواست تازه به مدل).</div>
+  {% else %}
+    <div class="empty" id="emptyState">
+      <p>هنوز خلاصه‌ای برای این جزوه و این سطح تولید نشده است.</p>
+      <small class="muted">دکمه‌ی «تولید خلاصه» را بزنید.</small>
+    </div>
+    <div class="summary-body" id="summaryBody" hidden></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const runBtn = document.getElementById('runBtn');
+const regenBtn = document.getElementById('regenBtn');
+const statusText = document.getElementById('statusText');
+const body = document.getElementById('summaryBody');
+const emptyState = document.getElementById('emptyState');
+const copyBtn = document.getElementById('copyBtn');
+
+async function run(force) {
+  if (!runBtn) return;
+  const docId = Number(runBtn.dataset.doc);
+  const level = runBtn.dataset.level;
+  if (!docId) return;
+
+  runBtn.disabled = true; regenBtn.disabled = true;
+  statusText.textContent = 'در حال تولید خلاصه… (ممکن است چند ثانیه طول بکشد)';
+
+  try {
+    const res = await fetch('/api/summarizer/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ document_id: docId, detail_level: level, force: !!force })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'خطا در تولید خلاصه');
+
+    if (emptyState) emptyState.hidden = true;
+    body.hidden = false;
+    body.innerHTML = data.html;
+    body.dataset.raw = data.summary;
+    copyBtn.hidden = false;
+    statusText.textContent = data.cached ? 'از حافظه خوانده شد.' : 'خلاصه ساخته شد و ذخیره شد.';
+  } catch (err) {
+    statusText.textContent = err.message;
+  } finally {
+    runBtn.disabled = false; regenBtn.disabled = false;
+  }
+}
+
+runBtn && runBtn.addEventListener('click', () => run(false));
+regenBtn && regenBtn.addEventListener('click', () => run(true));
+copyBtn && copyBtn.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(body.dataset.raw || body.innerText);
+  copyBtn.textContent = 'کپی شد ✓';
+  setTimeout(() => (copyBtn.textContent = 'کپی متن'), 1600);
+});
+</script>
+{% endblock %}

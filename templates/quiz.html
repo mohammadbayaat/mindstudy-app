@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}آزمون‌ساز | {{ app_name }}{% endblock %}
+{% block page_title %}آزمون‌ساز هوشمند{% endblock %}
+{% block page_subtitle %}از دل جزوه‌ی خودت سؤال بساز، پاسخ بده و نمره بگیر{% endblock %}
+
+{% block content %}
+{% if not documents %}
+  <section class="card"><div class="empty">
+    <p>برای ساخت آزمون ابتدا یک جزوه PDF بارگذاری کنید.</p>
+    <a class="btn btn-primary" href="/notes">بارگذاری جزوه</a>
+  </div></section>
+{% else %}
+
+<section class="card" id="setupCard">
+  <div class="card-head">
+    <h2>تنظیمات آزمون</h2>
+    <span class="tag {% if ai_provider == 'mock' %}tag-soft{% endif %}">مدل: {{ ai_provider }}</span>
+  </div>
+  <div class="summ-form">
+    <label class="field grow">
+      <span>جزوه</span>
+      <select id="docSelect">
+        {% for doc in documents %}
+          <option value="{{ doc.id }}" {% if selected and selected.id == doc.id %}selected{% endif %}>
+            {{ doc.title }} — {{ doc.page_count }} صفحه
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>تعداد سؤال</span>
+      <select id="countSelect">
+        {% for n in [3, 5, 8, 10, 15] %}<option value="{{ n }}" {% if n == 5 %}selected{% endif %}>{{ n }} سؤال</option>{% endfor %}
+      </select>
+    </label>
+    <div class="field">
+      <span>سطح دشواری</span>
+      <div class="segmented" id="difficultyGroup">
+        {% for key, label in difficulties.items() %}
+          <button type="button" class="seg {% if key == 'medium' %}is-on{% endif %}" data-value="{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="summ-actions">
+    <button class="btn btn-primary" id="generateBtn">ساخت آزمون</button>
+    <span class="muted" id="quizStatus"></span>
+  </div>
+</section>
+
+<section class="card" id="examCard" hidden>
+  <div class="card-head">
+    <h2>سؤال‌ها</h2>
+    <span class="muted" id="progressText"></span>
+  </div>
+  <form id="examForm">
+    <div id="questionsWrap" class="q-wrap"></div>
+    <div class="summ-actions">
+      <button class="btn btn-primary" type="submit" id="submitBtn">تصحیح و ثبت نمره</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" id="resultCard" hidden>
+  <div class="card-head"><h2>نتیجه</h2></div>
+  <div class="score-box">
+    <div class="score-ring" id="scoreRing"><span id="scoreValue">۰</span></div>
+    <div>
+      <strong id="scoreLine"></strong>
+      <p class="muted" id="scoreHint"></p>
+    </div>
+  </div>
+  <div id="feedbackWrap" class="q-wrap"></div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>آزمون‌های قبلی</h2></div>
+  {% if history %}
+    <div class="table">
+      <div class="table-head" style="grid-template-columns: 1fr 90px 110px 150px">
+        <span>تاریخ</span><span>سؤال</span><span>نمره</span><span>عملیات</span>
+      </div>
+      {% for item in history %}
+        <div class="table-row" style="grid-template-columns: 1fr 90px 110px 150px">
+          <span>{{ item.quiz.created_at|jdatetime }}</span>
+          <span>{{ item.quiz.questions|length }}</span>
+          <span>{% if item.result %}<strong class="score-pill">{{ item.result.score }}%</strong>{% else %}<span class="muted">بدون نمره</span>{% endif %}</span>
+          <span class="row-actions">
+            {% if item.result %}<a class="btn btn-ghost btn-sm" href="/quiz/result/{{ item.quiz.id }}">مشاهده</a>{% endif %}
+            <form method="post" action="/quiz/{{ item.quiz.id }}/delete" onsubmit="return confirm('این آزمون حذف شود؟');">
+              <button class="btn btn-danger btn-sm" type="submit">حذف</button>
+            </form>
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><p>هنوز آزمونی نساخته‌اید.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const generateBtn = document.getElementById('generateBtn');
+const quizStatus = document.getElementById('quizStatus');
+const examCard = document.getElementById('examCard');
+const questionsWrap = document.getElementById('questionsWrap');
+const resultCard = document.getElementById('resultCard');
+let currentQuiz = null;
+
+document.querySelectorAll('#difficultyGroup .seg').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#difficultyGroup .seg').forEach(b => b.classList.remove('is-on'));
+    btn.classList.add('is-on');
+  });
+});
+
+const difficulty = () => document.querySelector('#difficultyGroup .seg.is-on').dataset.value;
+
+generateBtn && generateBtn.addEventListener('click', async () => {
+  generateBtn.disabled = true;
+  quizStatus.textContent = 'در حال ساخت سؤال از متن جزوه…';
+  resultCard.hidden = true;
+  questionsWrap.innerHTML = '';
+
+  try {
+    const res = await fetch('/api/quiz/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        document_id: Number(document.getElementById('docSelect').value),
+        count: Number(document.getElementById('countSelect').value),
+        difficulty: difficulty()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'خطا در ساخت آزمون');
+
+    currentQuiz = data;
+    renderQuestions(data.questions);
+    examCard.hidden = false;
+    quizStatus.textContent = `${data.questions.length} سؤال ساخته شد.`;
+    examCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    quizStatus.textContent = err.message;
+  } finally {
+    generateBtn.disabled = false;
+  }
+});
+
+function renderQuestions(questions) {
+  questionsWrap.innerHTML = '';
+  questions.forEach((q, qi) => {
+    const box = document.createElement('div');
+    box.className = 'q-item';
+    const title = document.createElement('p');
+    title.className = 'q-title';
+    title.textContent = `${qi + 1}. ${q.text}`;
+    box.appendChild(title);
+
+    q.options.forEach((opt, oi) => {
+      const label = document.createElement('label');
+      label.className = 'opt';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'q' + qi;
+      input.value = String(oi);
+      const span = document.createElement('span');
+      span.textContent = opt;
+      label.appendChild(input);
+      label.appendChild(span);
+      box.appendChild(label);
+    });
+    questionsWrap.appendChild(box);
+  });
+  document.getElementById('progressText').textContent = `${questions.length} سؤال`;
+}
+
+document.getElementById('examForm') && document.getElementById('examForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentQuiz) return;
+  const answers = currentQuiz.questions.map((_, qi) => {
+    const picked = document.querySelector(`input[name="q${qi}"]:checked`);
+    return picked ? Number(picked.value) : null;
+  });
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
+
+  try {
+    const res = await fetch(`/api/quiz/${currentQuiz.quiz_id}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'خطا در تصحیح آزمون');
+
+    showResult(data);
+  } catch (err) {
+    quizStatus.textContent = err.message;
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+function showResult(data) {
+  resultCard.hidden = false;
+  document.getElementById('scoreValue').textContent = toFa(data.score) + '٪';
+  document.getElementById('scoreRing').style.setProperty('--p', data.score);
+  document.getElementById('scoreLine').textContent =
+    `${toFa(data.correct_count)} پاسخ درست از ${toFa(data.total_count)} سؤال`;
+  document.getElementById('scoreHint').textContent =
+    data.score >= 80 ? 'عالی بود! 🎉' : data.score >= 50 ? 'قابل قبول است، مباحث ضعیف را با فلش‌کارت مرور کن.' : 'بهتر است خلاصه‌ی جزوه را دوباره مرور کنی.';
+
+  const wrap = document.getElementById('feedbackWrap');
+  wrap.innerHTML = '';
+  data.details.forEach((d, i) => {
+    const box = document.createElement('div');
+    box.className = 'q-item ' + (d.is_correct ? 'is-ok' : 'is-bad');
+    const title = document.createElement('p');
+    title.className = 'q-title';
+    title.textContent = `${i + 1}. ${d.text}`;
+    box.appendChild(title);
+    d.options.forEach((opt, oi) => {
+      const row = document.createElement('div');
+      row.className = 'opt opt-static';
+      if (oi === d.correct_index) row.classList.add('correct');
+      if (oi === d.chosen && oi !== d.correct_index) row.classList.add('wrong');
+      const mark = oi === d.correct_index ? '✓' : (oi === d.chosen ? '✕' : '');
+      row.textContent = (mark ? mark + ' ' : '') + opt;
+      box.appendChild(row);
+    });
+    if (d.explanation) {
+      const p = document.createElement('p');
+      p.className = 'q-exp';
+      p.textContent = 'توضیح: ' + d.explanation;
+      box.appendChild(p);
+    }
+    wrap.appendChild(box);
+  });
+  resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toFa(n) {
+  return String(n).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+}
+</script>
+{% endblock %}

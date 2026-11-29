@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}نتیجه آزمون | {{ app_name }}{% endblock %}
+{% block page_title %}نتیجه آزمون{% endblock %}
+{% block page_subtitle %}{{ document.title if document else '' }} · {{ quiz.created_at|jdatetime }}{% endblock %}
+{% block topbar_actions %}<a class="btn btn-ghost" href="/quiz?doc_id={{ quiz.document_id }}">بازگشت به آزمون‌ساز</a>{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="score-box">
+    <div class="score-ring" style="--p: {{ result.score }}"><span>{{ result.score }}٪</span></div>
+    <div>
+      <strong>{{ result.correct_count }} پاسخ درست از {{ result.total_count }} سؤال</strong>
+      <p class="muted">سطح دشواری: {{ quiz.difficulty }} · تعداد سؤال: {{ quiz.questions|length }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>بررسی پاسخ‌ها</h2></div>
+  <div class="q-wrap">
+    {% for d in result.answers %}
+      <div class="q-item {{ 'is-ok' if d.is_correct else 'is-bad' }}">
+        <p class="q-title">{{ loop.index }}. {{ d.text }}</p>
+        {% for opt in d.options %}
+          <div class="opt opt-static {% if loop.index0 == d.correct_index %}correct{% elif loop.index0 == d.chosen %}wrong{% endif %}">
+            {% if loop.index0 == d.correct_index %}✓{% elif loop.index0 == d.chosen %}✕{% endif %} {{ opt }}
+          </div>
+        {% endfor %}
+        {% if d.explanation %}<p class="q-exp">توضیح: {{ d.explanation }}</p>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

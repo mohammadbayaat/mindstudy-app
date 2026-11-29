@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}MindStudy — دستیار مطالعه هوشمند: خلاصه‌سازی جزوه، پرسش و پاسخ از متن درس، ساخت آزمون و فلش‌کارت خودکار و برنامه‌ریزی مطالعه.{% endblock %}">
+  <meta name="robots" content="index, follow">
+  <meta property="og:title" content="{% block og_title %}{{ app_name }}{% endblock %}">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:description" content="دستیار مطالعه هوشمند: خلاصه، آزمون، فلش‌کارت و برنامه‌ی مطالعه از روی جزوه‌های تو.">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">M</div>
+      <div class="brand-text">
+        <strong>{{ app_name }}</strong>
+        <span>دستیار مطالعه هوشمند</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <span class="nav-label">فضای کار</span>
+      {% set items = [
+        ('dashboard', '/dashboard', 'داشبورد', 'grid'),
+        ('assistant', '/assistant', 'دستیار هوشمند', 'chat'),
+        ('notes', '/notes', 'جزوه‌های من', 'file'),
+        ('summarizer', '/summarizer', 'خلاصه‌ساز', 'spark'),
+        ('quiz', '/quiz', 'آزمون‌ساز', 'check'),
+        ('flashcards', '/flashcards', 'فلش‌کارت', 'cards'),
+        ('planner', '/planner', 'برنامه‌ریز', 'calendar'),
+        ('progress', '/progress', 'گزارش پیشرفت', 'chart')
+      ] %}
+      {% for key, href, label, icon in items %}
+        {% set enabled = key in ['dashboard', 'notes', 'assistant', 'summarizer', 'quiz', 'flashcards', 'planner', 'progress'] %}
+        <a class="nav-item {% if active == key %}is-active{% endif %} {% if not enabled %}is-soon{% endif %}"
+           href="{{ href if enabled else '#' }}"
+           {% if not enabled %}title="در مرحله بعد اضافه می‌شود" onclick="return false;"{% endif %}>
+          <span class="nav-icon">
+            {% if icon == 'grid' %}<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            {% elif icon == 'chat' %}<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12z"/></svg>
+            {% elif icon == 'file' %}<svg viewBox="0 0 24 24"><path d="M14 3v5h5"/><path d="M19 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9l6 6v11a1 1 0 0 1-1 1z"/></svg>
+            {% elif icon == 'spark' %}<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+            {% elif icon == 'check' %}<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+            {% elif icon == 'cards' %}<svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/></svg>
+            {% elif icon == 'calendar' %}<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            {% else %}<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            {% endif %}
+          </span>
+          <span>{{ label }}</span>
+          {% if not enabled %}<span class="badge-soon">به‌زودی</span>{% endif %}
+        </a>
+      {% endfor %}
+
+      <span class="nav-label">حساب</span>
+      <a class="nav-item {% if active == 'settings' %}is-active{% endif %}" href="/settings">
+        <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.5l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/></svg></span>
+        <span>تنظیمات</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar">{{ (user.full_name or user.username)[0]|upper }}</div>
+        <div class="user-meta">
+          <strong>{{ user.full_name or user.username }}</strong>
+          <span>{{ user.email }}</span>
+        </div>
+      </div>
+      <a class="btn btn-ghost btn-block" href="/logout">خروج از حساب</a>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="منو">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="page-title">
+        <h1>{% block page_title %}{% endblock %}</h1>
+        <p>{% block page_subtitle %}{% endblock %}</p>
+      </div>
+      <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </header>
+
+    <div class="page">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

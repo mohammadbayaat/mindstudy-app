@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}برنامه‌ریز مطالعاتی | {{ app_name }}{% endblock %}
+{% block page_title %}برنامه‌ریز مطالعاتی{% endblock %}
+{% block page_subtitle %}بر اساس حجم جزوه و زمان آزادت، برنامه روزانه پیشنهاد می‌شود{% endblock %}
+
+{% block content %}
+{% if created %}<div class="alert alert-success">برنامه ساخته شد و جلسه‌های آن در تقویم ثبت شد.</div>{% endif %}
+{% if error == 'title' %}<div class="alert alert-error">عنوان برنامه باید حداقل ۲ کاراکتر باشد.</div>{% endif %}
+{% if error == 'date' %}<div class="alert alert-error">تاریخ آزمون معتبر نیست.</div>{% endif %}
+{% if error == 'past' %}<div class="alert alert-error">تاریخ آزمون نمی‌تواند در گذشته باشد.</div>{% endif %}
+
+<section class="stat-grid">
+  <div class="card stat">
+    <span class="stat-label">جلسه‌های انجام‌شده</span>
+    <strong class="stat-value">{{ stats.sessions_done }}</strong>
+    <span class="stat-hint">از {{ stats.sessions_total }} جلسه</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">زمان مطالعه ثبت‌شده</span>
+    <strong class="stat-value">{{ stats.minutes_done }}</strong>
+    <span class="stat-hint">دقیقه</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">جلسه‌های امروز</span>
+    <strong class="stat-value">{{ today_sessions|length }}</strong>
+    <span class="stat-hint">{{ today|jdate_weekday }}</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">عقب‌افتاده</span>
+    <strong class="stat-value">{{ stats.overdue }}</strong>
+    <span class="stat-hint">جلسه‌ی انجام‌نشده در گذشته</span>
+  </div>
+</section>
+
+<section class="card" id="today">
+  <div class="card-head">
+    <h2>جلسه‌های امروز</h2>
+    <span class="muted">با تیک زدن، پیشرفت ثبت می‌شود</span>
+  </div>
+  {% if today_sessions %}
+    <ul class="session-list">
+      {% for session in today_sessions %}
+        <li class="session {{ 'is-done' if session.is_done }}">
+          <form method="post" action="/planner/session/{{ session.id }}/toggle">
+            <button class="check {{ 'checked' if session.is_done }}" type="submit" title="تغییر وضعیت">
+              {% if session.is_done %}✓{% endif %}
+            </button>
+          </form>
+          <div class="session-body">
+            <strong>{{ session.title }}</strong>
+            <span>{{ session.duration_minutes }} دقیقه</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty"><p>برای امروز جلسه‌ای ثبت نشده است.</p></div>
+  {% endif %}
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>ساخت برنامه جدید</h2></div>
+    <form method="post" action="/planner/create" class="form">
+      <label class="field">
+        <span>عنوان (مثلا «ساختمان داده — میان‌ترم»)</span>
+        <input type="text" name="title" required minlength="2" maxlength="160" placeholder="نام درس یا هدف">
+      </label>
+      <label class="field">
+        <span>جزوه‌ی مرجع (اختیاری — برای محاسبه حجم مطالب)</span>
+        <select name="document_id">
+          <option value="">بدون جزوه</option>
+          {% for doc in documents %}
+            <option value="{{ doc.id }}">{{ doc.title }} — {{ doc.page_count }} صفحه</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="form-row">
+        <label class="field">
+          <span>مطالعه روزانه (دقیقه)</span>
+          <input type="number" name="daily_minutes" value="60" min="15" max="480" step="15">
+        </label>
+        <div class="field">
+          <span>تاریخ آزمون (شمسی — اختیاری)</span>
+          <div class="jdate-group">
+            <select name="j_day" aria-label="روز">
+              {% for d in range(1, 32) %}<option value="{{ d }}" {% if d == jalali_today[2] %}selected{% endif %}>{{ d|fa_digits }}</option>{% endfor %}
+            </select>
+            <select name="j_month" aria-label="ماه">
+              {% for m in jalali_months %}<option value="{{ m[0] }}" {% if m[0] == jalali_today[1] %}selected{% endif %}>{{ m[1] }}</option>{% endfor %}
+            </select>
+            <select name="j_year" aria-label="سال">
+              <option value="">بدون تاریخ آزمون</option>
+              {% for y in jalali_years %}<option value="{{ y }}" {% if y == jalali_today[0] %}selected{% endif %}>{{ y|fa_digits }}</option>{% endfor %}
+            </select>
+          </div>
+          <span class="muted">امروز: {{ today|jdate_weekday }}</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">ساخت برنامه</button>
+    </form>
+    <div class="muted" style="margin-top:12px; line-height:1.9">
+      <div>• <strong>با انتخاب جزوه:</strong> برای هر صفحه ۳ دقیقه در نظر گرفته می‌شود و کل جزوه تا تاریخ آزمون بین روزهای باقی‌مانده پخش می‌شود؛ اگر وقت کم باشد، جلسه‌ها طولانی‌تر می‌شوند و اگر وقت زیاد باشد، جلسه‌ها کوتاه‌تر.</div>
+      <div>• <strong>بدون جزوه:</strong> برای هر روز تا تاریخ آزمون یک جلسه به اندازهٔ «مطالعهٔ روزانه» ساخته می‌شود (اگر تاریخ آزمون نداده باشی، ۷ روز).</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>جلسه‌های پیش‌رو</h2><span class="muted">۷ روز آینده</span></div>
+    {% if upcoming %}
+      <ul class="session-list">
+        {% for session in upcoming %}
+          <li class="session">
+            <span class="date-chip">{{ session.scheduled_date|jdate_short }}</span>
+            <div class="session-body">
+              <strong>{{ session.title }}</strong>
+              <span>{{ session.duration_minutes }} دقیقه</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty"><p>جلسه‌ای برای روزهای آینده نیست.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>برنامه‌های من ({{ plans|length }})</h2></div>
+  {% if plans %}
+    {% for plan in plans %}
+      {% set prog = progress[plan.id] %}
+      <div class="plan-row">
+        <div class="plan-head">
+          <div>
+            <strong>{{ plan.title }}</strong>
+            <span class="muted">
+              {{ plan.daily_minutes }} دقیقه در روز
+              {% if plan.exam_date %} · آزمون: {{ plan.exam_date|jdate_long }}{% endif %}
+              · {{ prog.done }}/{{ prog.total }} جلسه ({{ prog.minutes_done }} از {{ prog.minutes_total }} دقیقه)
+            </span>
+          </div>
+          <form method="post" action="/planner/{{ plan.id }}/delete"
+                onsubmit="return confirm('این برنامه و همه جلسه‌هایش حذف شود؟');">
+            <button class="btn btn-danger btn-sm" type="submit">حذف</button>
+          </form>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width: {{ prog.percent }}%"></div></div>
+        <details class="plan-details">
+          <summary>نمایش {{ prog.total }} جلسه</summary>
+          <ul class="session-list">
+            {% for session in plan.sessions %}
+              <li class="session {{ 'is-done' if session.is_done }}">
+                <form method="post" action="/planner/session/{{ session.id }}/toggle">
+                  <button class="check {{ 'checked' if session.is_done }}" type="submit">{% if session.is_done %}✓{% endif %}</button>
+                </form>
+                <div class="session-body">
+                  <strong>{{ session.title }}</strong>
+                  <span>{{ session.scheduled_date|jdate_long }} · {{ session.duration_minutes }} دقیقه</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty"><p>هنوز برنامه‌ای نساخته‌اید. از فرم بالا شروع کنید.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

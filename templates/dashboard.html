@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}داشبورد | {{ app_name }}{% endblock %}
+{% block page_title %}سلام {{ user.full_name or user.username }} 👋{% endblock %}
+{% block page_subtitle %}خلاصه‌ی فضای مطالعه‌ات در یک نگاه{% endblock %}
+{% block topbar_actions %}
+  <a class="btn btn-primary" href="/notes">بارگذاری جزوه</a>
+{% endblock %}
+
+{% block content %}
+<section class="stat-grid">
+  <div class="card stat">
+    <span class="stat-label">جزوه‌های من</span>
+    <strong class="stat-value">{{ doc_count }}</strong>
+    <span class="stat-hint">فایل PDF بارگذاری‌شده</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">کل صفحات</span>
+    <strong class="stat-value">{{ page_count }}</strong>
+    <span class="stat-hint">صفحه‌ی قابل مطالعه</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">حجم متن استخراج‌شده</span>
+    <strong class="stat-value">{{ "{:,}".format(char_count) }}</strong>
+    <span class="stat-hint">کاراکتر</span>
+  </div>
+  <div class="card stat">
+    <span class="stat-label">پرسش‌های پرسیده‌شده</span>
+    <strong class="stat-value">{{ question_count }}</strong>
+    <span class="stat-hint">از دستیار هوشمند</span>
+  </div>
+</section>
+
+{% if today_sessions or study.overdue %}
+<section class="card">
+  <div class="card-head">
+    <h2>برنامه امروز</h2>
+    <a class="link" href="/planner">مدیریت برنامه</a>
+  </div>
+  {% if study.overdue %}
+    <div class="alert alert-error" style="margin-bottom:12px">
+      {{ study.overdue }} جلسه‌ی انجام‌نشده از روزهای گذشته دارید.
+    </div>
+  {% endif %}
+  {% if today_sessions %}
+    <ul class="session-list">
+      {% for session in today_sessions %}
+        <li class="session {{ 'is-done' if session.is_done }}">
+          <form method="post" action="/planner/session/{{ session.id }}/toggle">
+            <button class="check {{ 'checked' if session.is_done }}" type="submit">{% if session.is_done %}✓{% endif %}</button>
+          </form>
+          <div class="session-body">
+            <strong>{{ session.title }}</strong>
+            <span>{{ session.duration_minutes }} دقیقه</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">برای امروز جلسه‌ای برنامه‌ریزی نشده است.</p>
+  {% endif %}
+  {% if next_plan and next_plan.exam_date %}
+    <p class="muted" style="margin-top:10px">
+      نزدیک‌ترین آزمون: {{ next_plan.title }} — {{ next_plan.exam_date|jdate_long }}
+    </p>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2>جزوه‌های اخیر</h2>
+      <a class="link" href="/notes">همه‌ی جزوه‌ها</a>
+    </div>
+    {% if recent_docs %}
+      <ul class="doc-list">
+        {% for doc in recent_docs %}
+          <li class="doc-row">
+            <div class="doc-icon">PDF</div>
+            <div class="doc-info">
+              <a href="/notes?doc_id={{ doc.id }}">{{ doc.title }}</a>
+              <span>{{ doc.page_count }} صفحه · {{ doc.created_at|jdate }}</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">
+        <p>هنوز جزوه‌ای بارگذاری نکرده‌ای.</p>
+        <a class="btn btn-primary" href="/notes">بارگذاری اولین جزوه</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>ابزارهای هوشمند</h2></div>
+    <div class="tool-grid">
+      <a class="tool" href="/notes">
+        <span class="tool-icon">📄</span>
+        <strong>مدیریت جزوه‌ها</strong>
+        <small>بارگذاری و مشاهده PDF</small>
+      </a>
+      <a class="tool" href="/summarizer">
+        <span class="tool-icon">✨</span>
+        <strong>خلاصه‌ساز</strong>
+        <small>خلاصه سه‌سطحی با نکات کلیدی</small>
+      </a>
+      <a class="tool" href="/assistant">
+        <span class="tool-icon">💬</span>
+        <strong>دستیار گفت‌وگو</strong>
+        <small>پرسش از جزوه با ذکر صفحه</small>
+      </a>
+      <a class="tool" href="/quiz">
+        <span class="tool-icon">🎯</span>
+        <strong>آزمون‌ساز</strong>
+        <small>سؤال چهارگزینه‌ای با نمره</small>
+      </a>
+      <a class="tool" href="/flashcards">
+        <span class="tool-icon">🗂</span>
+        <strong>فلش‌کارت</strong>
+        <small>مرور اصطلاحات مهم</small>
+      </a>
+      <a class="tool" href="/planner">
+        <span class="tool-icon">🗓</span>
+        <strong>برنامه‌ریز</strong>
+        <small>برنامه روزانه بر اساس حجم مطالب</small>
+      </a>
+      <a class="tool" href="/progress">
+        <span class="tool-icon">📊</span>
+        <strong>گزارش پیشرفت</strong>
+        <small>نمودار نمرات و مباحث ضعیف</small>
+      </a>
+    </div>
+    <div class="provider-note">
+      موتور هوش مصنوعی فعلی: <strong>{{ ai_engine.label }}</strong>
+      {% if not ai_engine.demo %}<code>{{ ai_engine.model }}</code>{% endif %}
+      {% if ai_engine.demo %}<span class="tag">حالت دمو — بدون مدل زبانی</span>
+      {% elif not ai_engine.key_configured %}<span class="tag tag-warn">کلید API تنظیم نشده — AI_API_KEY را در .env بگذار</span>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

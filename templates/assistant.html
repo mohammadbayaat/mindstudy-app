@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}دستیار هوشمند | {{ app_name }}{% endblock %}
+{% block page_title %}دستیار گفت‌وگو{% endblock %}
+{% block page_subtitle %}درباره‌ی جزوه‌ی خودت سؤال بپرس؛ پاسخ با ذکر صفحه داده می‌شود{% endblock %}
+
+{% block content %}
+{% if not documents %}
+  <section class="card">
+    <div class="empty">
+      <p>برای گفت‌وگو ابتدا یک جزوه PDF بارگذاری کنید.</p>
+      <a class="btn btn-primary" href="/notes">بارگذاری جزوه</a>
+    </div>
+  </section>
+{% else %}
+<section class="card chat-card">
+  <div class="card-head">
+    <label class="field grow">
+      <span>جزوه‌ی مرجع</span>
+      <select id="docSelect">
+        {% for doc in documents %}
+          <option value="{{ doc.id }}" {% if selected and selected.id == doc.id %}selected{% endif %}>
+            {{ doc.title }} — {{ doc.page_count }} صفحه
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <span class="tag {% if ai_provider == 'mock' %}tag-soft{% endif %}">مدل: {{ ai_provider }}</span>
+    <button class="btn btn-ghost btn-sm" id="clearBtn">پاک کردن گفت‌وگو</button>
+  </div>
+
+  <div class="chat-box" id="chatBox">
+    {% if messages %}
+      {% for msg in messages %}
+        <div class="msg {{ 'me' if msg.role == 'user' else 'ai' }}">
+          <div class="bubble">{{ msg.content }}</div>
+          {% if msg.sources %}
+            <div class="sources">
+              {% for page in msg.sources.split(',') %}<span class="chip">صفحه {{ page }}</span>{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="chat-intro" id="chatIntro">
+        <p>سلام! من متن همین جزوه را خوانده‌ام.</p>
+        <div class="suggest">
+          <button class="sugg">این جزوه درباره چیست؟</button>
+          <button class="sugg">مفاهیم اصلی را ساده توضیح بده</button>
+          <button class="sugg">تفاوت دو مفهوم اصلی متن چیست؟</button>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <form class="chat-form" id="chatForm">
+    <textarea id="questionInput" rows="1" placeholder="سؤالت را بنویس... (Enter برای ارسال)" maxlength="1000"></textarea>
+    <button class="btn btn-primary" type="submit" id="sendBtn">ارسال</button>
+  </form>
+  <div class="chat-hint muted">پاسخ‌ها فقط از متن جزوه ساخته می‌شوند؛ اگر مطلب در جزوه نباشد، صریح اعلام می‌شود.</div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const box = document.getElementById('chatBox');
+const form = document.getElementById('chatForm');
+const input = document.getElementById('questionInput');
+const sendBtn = document.getElementById('sendBtn');
+const docSelect = document.getElementById('docSelect');
+
+function appendMessage(role, text, sources) {
+  const intro = document.getElementById('chatIntro');
+  if (intro) intro.remove();
+
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (role === 'user' ? 'me' : 'ai');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;           // textContent → جلوگیری از XSS
+  wrap.appendChild(bubble);
+
+  if (sources && sources.length) {
+    const s = document.createElement('div');
+    s.className = 'sources';
+    sources.forEach(p => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = 'صفحه ' + p;
+      s.appendChild(chip);
+    });
+    wrap.appendChild(s);
+  }
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+  return wrap;
+}
+
+function appendTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  wrap.innerHTML = '<div class="bubble typing"><span></span><span></span><span></span></div>';
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+  return wrap;
+}
+
+async function ask(question) {
+  if (!question.trim()) return;
+  docSelect.disabled = true;
+  sendBtn.disabled = true;
+  appendMessage('user', question);
+  const typing = appendTyping();
+
+  try {
+    const res = await fetch('/api/assistant/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ document_id: Number(docSelect.value), question })
+    });
+    const data = await res.json();
+    typing.remove();
+    if (!res.ok) {
+      appendMessage('ai', data.detail || 'خطا در دریافت پاسخ');
+    } else {
+      appendMessage('ai', data.answer, data.grounded ? data.sources : []);
+    }
+  } catch (err) {
+    typing.remove();
+    appendMessage('ai', 'ارتباط با سرور برقرار نشد: ' + err.message);
+  } finally {
+    docSelect.disabled = false;
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+form && form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  input.style.height = 'auto';
+  ask(q);
+});
+
+input && input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+input && input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+});
+
+document.querySelectorAll('.sugg').forEach(btn => {
+  btn.addEventListener('click', () => ask(btn.textContent));
+});
+
+docSelect && docSelect.addEventListener('change', () => {
+  window.location.href = '/assistant?doc_id=' + docSelect.value;
+});
+
+document.getElementById('clearBtn') && document.getElementById('clearBtn').addEventListener('click', async () => {
+  if (!confirm('کل تاریخچه‌ی گفت‌وگوی این جزوه پاک شود؟')) return;
+  await fetch('/api/assistant/clear/' + docSelect.value, { method: 'POST' });
+  window.location.reload();
+});
+</script>
+{% endblock %}
