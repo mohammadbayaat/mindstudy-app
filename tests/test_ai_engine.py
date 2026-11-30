@@ -243,7 +243,7 @@ def test_flashcard_gate_rejects_weak_cards():
     assert check_card("صف", "ساختاری با سیاست اولین‌ورودی-اولین‌خروجی") is not None
 
 
-AQ_KEY = "AQ.Ab8RN6Jk-test-authorization-key-000000000000000000"
+AQ_KEY = "YOUR_API_KEY_HERE"
 
 
 def test_authorization_key_prefix_is_accepted(monkeypatch, server):
