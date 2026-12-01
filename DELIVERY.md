@@ -9,7 +9,7 @@
 ```powershell
 cd MindStudy
 .venv\Scripts\activate            # یا: python -m venv .venv  و بعد activate
-pip install -r requirements.txt
+pip install -r requirements-test.txt
 python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
@@ -43,9 +43,9 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000
 | مورد | عدد |
 |---|---|
 | موتور هوش مصنوعی | پیش‌فرض `mock` (بدون کلید) · وصل کردن Gemini در ۳ خط `.env` — راهنما: `AI-SETUP.md` |
-| تست خودکار | **۱۸۴ سبز** (`python -m pytest tests -q`، ~۴۰ ثانیه) |
+| تست خودکار | **۱۸۶ سبز** (`python -m pytest tests -q`، ~۴۰ ثانیه) |
 | دسترسی با آدرس ساده | ✅ محلی: `http://localhost:8000` · اینترنتی: زیردامنهٔ رایگان مثل `https://mindstudy.onrender.com` (راهنما: `DEPLOY.md`) |
-| دیتابیس | SQLite پیش‌فرض (بدون نصب) · PostgreSQL اختیاری برای ماندگاری روی سرور — ۱۸۴ تست روی Postgres 17 هم سبز |
+| دیتابیس | SQLite پیش‌فرض (بدون نصب) · PostgreSQL اختیاری برای ماندگاری روی سرور — ۱۸۶ تست روی Postgres 17 هم سبز |
 | مسیر API | ۳۴ |
 | جدول دیتابیس | ۱۲ |
 | ماژول کاربردی | ۱۳ |

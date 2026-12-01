@@ -141,7 +141,9 @@ generateBtn && generateBtn.addEventListener('click', async () => {
     currentQuiz = data;
     renderQuestions(data.questions);
     examCard.hidden = false;
-    quizStatus.textContent = `${data.questions.length} سؤال ساخته شد.`;
+    quizStatus.textContent = data.demo_fallback
+      ? `${data.questions.length} سؤال ساخته شد — ⚠ این پاسخ در حالت دمو ساخته شد؛ موتور مدل در دسترس نبود.`
+      : `${data.questions.length} سؤال ساخته شد.`;
     examCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     quizStatus.textContent = err.message;

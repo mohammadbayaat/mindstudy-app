@@ -25,6 +25,15 @@ GREEN, YELLOW, RED, DIM, RESET = (
     else ("", "", "", "", "")
 )
 
+def force_utf8_output() -> None:
+    """Windows consoles and pipes default to cp1252, which cannot print Persian text."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def ok(text: str) -> str:
     return f"{GREEN}✅ {text}{RESET}"
 
@@ -146,4 +155,5 @@ def main() -> int:
     return 1
 
 if __name__ == "__main__":
+    force_utf8_output()
     sys.exit(main())

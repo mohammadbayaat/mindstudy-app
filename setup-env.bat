@@ -29,6 +29,12 @@ if errorlevel 1 (
 )
 
 echo.
-echo Opening .env in Notepad - check it, then close Notepad.
+if not exist ".env" (
+    echo [ERROR] .env was not created. Look at the messages above.
+    pause
+    exit /b 1
+)
+echo Created: %CD%\.env
+echo Opening it in Notepad - check it, then close Notepad.
 start notepad .env
 pause

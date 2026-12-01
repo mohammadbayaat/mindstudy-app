@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from config import settings
 from models import Document, Summary
 from services import ai_service, rag_service
 from services.prompts import SUMMARY_SYSTEM
@@ -18,6 +19,13 @@ def get_cached(db: Session, document_id: int, detail_level: str) -> Summary | No
         )
     ).first()
 
+def _stale_demo_cache(content: str) -> bool:
+    # A demo summary is useless once a real language model is configured.
+    if settings.ai_provider.strip().lower() == "mock":
+        return False
+    return content.lstrip().startswith(ai_service.MockProvider.BANNER.strip()[:12])
+
+
 def summarize(
     db: Session, document: Document, detail_level: str = "medium", force: bool = False
 ) -> tuple[str, bool]:
@@ -25,7 +33,7 @@ def summarize(
 
     if not force:
         cached = get_cached(db, document.id, detail_level)
-        if cached:
+        if cached and not _stale_demo_cache(cached.content):
             return cached.content, True
 
     text = rag_service.sample_document_text(db, document.id, budget=level["budget"])
@@ -40,7 +48,7 @@ def summarize(
         f"[CONTEXT]\n{text}"
     )
 
-    content = ai_service.get_provider().complete(ai_service.TASK_SUMMARY, system, user)
+    content = ai_service.complete(ai_service.TASK_SUMMARY, system, user)
 
     existing = get_cached(db, document.id, detail_level)
     if existing:

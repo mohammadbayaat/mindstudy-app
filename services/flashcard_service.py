@@ -103,12 +103,11 @@ def generate(
 
     system = FLASHCARD_SYSTEM.format(count=count)
     user_content = f"[COUNT]\n{count}\n[CONTEXT]\n{text}"
-    provider = ai_service.get_provider()
-    cards = _parse_cards(provider.complete(ai_service.TASK_FLASHCARDS, system, user_content))
+    cards = _parse_cards(ai_service.complete(ai_service.TASK_FLASHCARDS, system, user_content))
 
     if len(cards) < count:
         retry = _parse_cards(
-            provider.complete(
+            ai_service.complete(
                 ai_service.TASK_FLASHCARDS, system + FLASHCARD_RETRY_SUFFIX, user_content
             )
         )

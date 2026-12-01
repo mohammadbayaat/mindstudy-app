@@ -125,6 +125,9 @@ async function ask(question) {
       appendMessage('ai', data.detail || 'خطا در دریافت پاسخ');
     } else {
       appendMessage('ai', data.answer, data.grounded ? data.sources : []);
+      if (data.demo_fallback) {
+        appendMessage('ai', '⚠ این پاسخ در حالت دمو ساخته شد؛ موتور مدل در دسترس نبود.');
+      }
     }
   } catch (err) {
     typing.remove();

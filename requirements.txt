@@ -1,3 +1,6 @@
+# Runtime dependencies (needed by the app itself, local and in production).
+# PyMuPDF is capped below 2.0 on purpose: pymupdf 2.x pulls onnxruntime, numpy,
+# pymupdf4llm and pymupdf-layout (~150 MB) and blew past the 10-minute build limit.
 fastapi>=0.115,<2
 uvicorn>=0.30
 jinja2>=3.1
@@ -6,15 +9,15 @@ pydantic-settings>=2.4
 python-dotenv>=1.0
 
 SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.2
 
 PyJWT>=2.9
 bcrypt>=4.1,<6
 
-pymupdf>=1.24
+pymupdf>=1.26.7,<2
 
-pytest>=8
 httpx>=0.27
 
-# google-genai
-
-# fastembed>=0.4
+# Optional, never installed in production:
+# google-genai   -> only used if present; the app falls back to Google's REST API
+# fastembed      -> local semantic search; the app works without it

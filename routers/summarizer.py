@@ -74,6 +74,7 @@ def run_summary(
         "html": md_lite(content),
         "cached": from_cache,
         "level": payload.detail_level,
+        "demo_fallback": ai_service.last_fallback(),
     }
 
 @router.get("/summarizer/export")

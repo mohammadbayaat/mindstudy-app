@@ -56,8 +56,8 @@
 
 | مورد | نتیجه |
 |---|---|
-| تعداد فایل | **۸۶ فایل** (کد، قالب‌ها، تست‌ها، مستندات، pptx، assets) |
-| حجم | حدود **۷۴۰ کیلوبایت** |
+| تعداد فایل | **۱۰۲ فایل** (کد، قالب‌ها، تست‌ها، مستندات، pptx، assets، لانچرها) |
+| حجم | حدود **۸۰۷ کیلوبایت** |
 | `.env` (رمزها) | ❌ آپلود **نمی‌شود** — `git check-ignore` تأیید کرد: `.gitignore:2:.env` |
 | `mindstudy.db` (داده‌ی کاربران) | ❌ نمی‌شود — `.gitignore:7:*.db` |
 | `uploads/*.pdf` (جزوه‌های کاربران) | ❌ نمی‌شود — `.gitignore:9:uploads/*` |
@@ -229,7 +229,7 @@ git push                   # بفرست به گیت‌هاب (و Render خودک
 - [ ] `git remote add origin ...` زده‌ام
 - [ ] `git branch -M main` زده‌ام
 - [ ] `git push -u origin main` موفق شد
-- [ ] در صفحه‌ی گیت‌هاب ۸۶ فایل می‌بینم و خبری از `.env` نیست
+- [ ] در صفحه‌ی گیت‌هاب نزدیک ۱۰۲ فایل می‌بینم و خبری از `.env` نیست
 - [ ] Render → New Blueprint → مخزن را انتخاب کردم
 - [ ] آدرس `*.onrender.com` باز می‌شود و `/health` جواب `ok` می‌دهد
 
@@ -246,3 +246,162 @@ git push                   # بفرست به گیت‌هاب (و Render خودک
 5. `.gitignore` و «رمزها را در محیط نگه دار» — همین حالا رعایتش می‌کنی.
 
 مسیر حرفه‌ای‌تر (بعداً): `git rebase`، `git stash`، GitHub Actions (تست خودکار در هر push)، و نسخه‌گذاری با Tag.
+
+---
+
+## ۱۲) آپدیت کردن نسخهٔ جدید (وقتی پوشه را جایگزین می‌کنی)
+
+این دقیقا همان کاری است که الان داری: پوشهٔ تازه را روی پوشهٔ قبلی ریختی. **جایگزین کردن فایل‌ها
+به خودی خود به گیت کاری ندارد**؛ گیت فقط محتوای فایل‌ها را مقایسه می‌کند و می‌گوید چه چیزی
+تغییر کرده، چه فایلی تازه آمده و چه فایلی حذف شده. پوشهٔ `.git` هم دست‌نخورده می‌ماند
+(مگر اینکه کل پوشه را پاک کرده و از صفر ساخته باشی — بخش ۱۲.۴).
+
+### ۱۲.۰. مهم‌ترین تله: `<USERNAME>` را عوض کن
+
+`<USERNAME>` و `<REPO>` فقط **جای خالی** هستند؛ باید با نام واقعی خودت عوض شوند.
+اگر آن‌ها را همان‌طور بچسبانی، ویندوز علامت `<` و `>` را «ریدایرکت» می‌فهمد و خطای
+`The system cannot find the file specified` می‌دهد (این خطا هیچ ربطی به گیت ندارد).
+
+```bash
+# اشتباه (جای خالی یا نمونهٔ راهنما)
+git remote add origin https://github.com/<USERNAME>/mindstudy.git
+git remote add origin https://github.com/USERNAME-واقعی/mindstudy.git
+
+# درست (نمونه با نام واقعی کاربر)
+git remote add origin https://github.com/example-user/mindstudy-app.git
+```
+
+سه تلهٔ رایج:
+
+1. **`<` و `>`**: ویندوز آن‌ها را ریدایرکت می‌فهمد → `The system cannot find the file specified`.
+2. **آدرس مارک‌داون**: اگر از چت/سایت کپی می‌کنی، ممکن است به شکل
+   `[https://github.com/x/y.git](https://github.com/x/y.git)` بیاید. فقط آدرس خام را بگذار،
+   بدون `[`، `]` و بدون پرانتز.
+3. **`remote origin already exists`**: یعنی قبلاً (شاید با آدرس اشتباه) ست شده است؛
+   به‌جای `add` این را بزن:
+
+```bash
+git remote set-url origin https://github.com/example-user/mindstudy-app.git
+```
+
+اول آدرس مخزن خودت را در مرورگر باز کن و از دکمهٔ سبز **Code** کپی بگیر؛ همان رشته را
+بدون هیچ `<` و `>` بچسبان. بعد چک کن:
+
+```bash
+git remote -v
+```
+
+باید دو خط ببینی که هر دو آدرس تو را نشان می‌دهند (`fetch` و `push`).
+
+### ۱۲.۱. چهار دستور اصلی
+
+در پوشهٔ پروژه (همان‌جا که `main.py` هست)، PowerShell یا Git Bash:
+
+```bash
+git status                     # ۱) چه چیزی عوض شده؟
+git add -A                     # ۲) همه را آماده کن
+git commit -m "AI engine setup: Gemini, AQ keys, env helper, search hits"   # ۳) عکس بگیر
+git push                       # ۴) بفرست به گیت‌هاب
+```
+
+### ۱۲.۲. قبل از `add`، این سه چیز را چک کن
+
+1. در خروجی `git status` **نباید** `.env` باشد. اگر بود، `.gitignore` را نگاه کن
+   (باید خط `.env` داشته باشد) و **`git add -f .env` هرگز نزن**.
+2. `mindstudy.db` و `uploads/` هم نباید در فهرست باشند.
+3. اگر مطمئن نیستی چه فایلی تازه است:
+
+```bash
+git status --short
+```
+
+| نشانه | معنی |
+|---|---|
+| ` M file.py` | فایل تغییر کرده |
+| `?? file.py` | فایل تازه است (هنوز در گیت نیست) |
+| ` D file.py` | فایل حذف شده |
+
+### ۱۲.۳. چه چیزهایی در این آپدیت تازه‌اند؟
+
+- فایل‌های تازه: `AI-SETUP.md`، `setup_env.py`، `setup-env.bat`، `setup-env.sh`،
+  `tests/test_ai_engine.py`، `tests/test_env_and_paths.py`، `tests/test_setup_env.py`،
+  `tests/test_search_hits.py`
+- فایل‌های تغییریافته: `config.py`، `main.py`، `templates_env.py`، `services/ai_service.py`،
+  `services/prompts.py`، `services/flashcard_service.py`، `services/summarizer.py`،
+  `services/planner_service.py`، `services/text_utils.py`، `routers/documents.py`،
+  `templates/notes.html`، `templates/dashboard.html`، `templates/planner.html`،
+  `static/css/main.css`، `.env.example` و مستندات (README، ROADMAP، TESTING، HANDOVER، DELIVERY، RAHNAMA، DEPLOY)
+
+### ۱۲.۴. اگر پوشهٔ `.git` را از دست داده‌ای
+
+نشانه‌اش این است که `git status` می‌گوید `not a git repository`. راه درست:
+
+```bash
+# در پوشه‌ی والد (نه داخل پروژه)
+git clone https://github.com/<USERNAME>/<REPO>.git mindstudy-clone
+# فایل‌های پروژه را از پوشه‌ی فعلی به clone کپی کن (بدون .env و دیتابیس)
+# بعد داخل clone:
+git add -A
+git commit -m "restore project files"
+git push
+```
+
+### ۱۲.۵. بعد از push، در گیت‌هاب چک کن
+
+1. صفحهٔ مخزن → باید فایل‌های تازه را ببینی و پیام کامیت بالای فهرست باشد.
+2. جست‌وجوی مخزن برای `.env` → فقط `.env.example` باید پیدا شود.
+3. اگر Render/اینفرلو وصل است، خودش دیپلوی می‌کند؛ لاگ دیپلوی را ببین و بعد
+   `https://<your-app>/health` را باز کن.
+
+### ۱۲.۶. اگر push گیر کرد
+
+| پیام | راه‌حل |
+|---|---|
+| `Authentication failed` | پسورد گیت‌هاب دیگر کار نمی‌کند؛ باید **Personal Access Token** بسازی (Settings → Developer settings → Tokens (classic) → Generate new token → scope: `repo`) و به‌جای پسورد بچسبانی |
+| `rejected ... fetch first` | `git pull --rebase` بعد `git push` |
+| `nothing to commit, working tree clean` | یعنی فایلی عوض نشده؛ مطمئن شو پوشهٔ درست را جایگزین کرده‌ای |
+| `LF will be replaced by CRLF` | فقط هشدار ویندوزی؛ نادیده بگیر |
+| `The system cannot find the file specified` | `<USERNAME>` را عوض نکرده‌ای (بخش ۱۲.۰) | آدرس واقعی مخزن را بدون `<` و `>` بگذار |
+| `'origin' does not appear to be a git repository` | remote ست نشده یا آدرسش غلط است | `git remote set-url origin https://github.com/USER/REPO.git` |
+| `No configured push destination` | همان مشکل بالا | `git push -u origin main` |
+| `! [rejected] ... (fetch first)` / `unrelated histories` | مخزن گیت‌هاب از قبل کامیت دارد | بخش ۱۲.۸ |
+
+### ۱۲.۷. اگر از GitHub Desktop استفاده می‌کنی (بدون ترمینال)
+
+1. مخزن را در GitHub Desktop باز کن (File → Add local repository).
+2. سمت چپ، فهرست تغییرها را نشان می‌دهد؛ مطمئن شو `.env` در آن نیست.
+3. پایین‌چپ، در کادر «Summary» یک توضیح بنویس → **Commit to main** → **Push origin**.
+
+### ۱۲.۸. اگر مخزن گیت‌هاب از قبل کامیت دارد
+
+اگر قبلاً همان مخزن را ساخته و چیزی در آن push کرده بودی، الان دو تاریخچهٔ بی‌ربط داری
+(کامیت محلی تو با نام «اولین نسخه» ریشهٔ جداگانه دارد). دو راه:
+
+**راه الف — ساده و سریع (برای پروژهٔ شخصی):** مخزن ابری با نسخهٔ جدیدت هم‌تراز می‌شود.
+
+```bash
+git fetch origin                        # تاریخچهٔ گیت‌هاب را بگیر
+git branch backup-github origin/main    # یک نسخهٔ پشتیبان از آن بساز (فقط روی سیستم خودت)
+git push -u origin main --force         # حالا بازنویسی کن
+```
+
+اگر بعدا خواستی تاریخچهٔ قبلی را ببینی یا برگردانی، شعبهٔ `backup-github` روی سیستم خودت هست
+(`git log backup-github`). این کار ریسک `--force` را عملا صفر می‌کند.
+
+⚠️ این کار تاریخچهٔ قبلی روی گیت‌هاب را بازنویسی می‌کند: کامیت‌های قبلی در گیت‌هاب دیده
+نمی‌شوند (فایل‌ها همان نسخهٔ جدید هستند). فقط وقتی این را بزن که کسی دیگر روی آن مخزن
+کار نمی‌کند. اگر برای استاد/داور، لینک قبلی هم همان است و فقط محتوا تازه می‌شود.
+
+**راه ب — نگه‌داشتن تاریخچهٔ قبلی:** مخزن ابری را clone کن و فایل‌های جدید را رویش بریز.
+
+```bash
+cd ..
+git clone https://github.com/<USERNAME>/mindstudy.git mindstudy-old
+# فایل‌های پوشهٔ فعلی را در mindstudy-old بریز (بدون .env و دیتابیس)
+cd mindstudy-old
+git add -A
+git commit -m "update: AI engine, search hits, env helper"
+git push
+```
+
+اگر مطمئن نیستی کدام، **راه الف** برای این پروژه کافی است.

@@ -16,7 +16,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY --chown=user requirements.txt requirements-prod.txt ./
 RUN pip install --no-cache-dir --upgrade pip \
- && pip install --no-cache-dir -r requirements-prod.txt
+ && pip install --no-cache-dir --only-binary=:all: -r requirements-prod.txt
 
 COPY --chown=user . .
 

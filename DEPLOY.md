@@ -108,7 +108,7 @@ postgresql+psycopg://neondb_owner:npg_AbC123xyz@ep-cool-name-123456.eu-central-1
 1. در پنل Render → سرویس `mindstudy` → تب **Environment**.
 2. متغیر `DATABASE_URL` را ویرایش کن و رشته‌ی بالا را بگذار → **Save changes**.
 3. Render خودش ری‌استارت می‌کند (یا **Manual Deploy → Deploy latest commit**).
-4. در لاگ بیلد باید ببینی: `pip install -r requirements-prod.txt` (این فایل `psycopg[binary]` را نصب می‌کند).
+4. در لاگ بیلد باید ببینی: `pip install --only-binary=:all: -r requirements-prod.txt` (بدون کامپایل از سورس؛ `psycopg[binary]` هم داخل requirements اصلی است).
 
 ### ۳.۴. تأیید اینکه واقعاً وصل شده
 
@@ -169,7 +169,7 @@ psql "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require" -f mindstudy-backu
 
 | آزمون | نتیجه |
 |---|---|
-| کل مجموعه‌ی تست روی Postgres | **۱۸۴ از ۱۸۴ سبز** (همان عدد روی SQLite) |
+| کل مجموعه‌ی تست روی Postgres | **۱۸۶ از ۱۸۶ سبز** (همان عدد روی SQLite) |
 | ساخت جدول از صفر روی دیتابیس خالی | **۱۲ جدول** ساخته شد |
 | مهاجرت ستون جاافتاده (`ALTER TABLE`) | ✅ ستون `token_version` حذف شد و خودکار برگشت |
 | ثبت‌نام، ورود، آپلود PDF، داشبورد | ✅ ۲۰۰/۳۰۳ |
@@ -231,3 +231,41 @@ psql "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require" -f mindstudy-backu
 | Railway | محدود | دیسک پایدار ساده‌تر، ولی اعتبار رایگان محدود است |
 | Fly.io | محدود | نیاز به `flyctl` و کارت |
 | PythonAnywhere | ✅ | راه‌اندازی دستی‌تر، بدون Blueprint |
+
+---
+
+## ۸) متغیرهای مدل روی هاست (و اگر هاست در ایران است)
+
+در Render/Intero این‌ها را در تب **Environment** بگذار، نه در گیت:
+
+```
+AI_PROVIDER=gemini
+AI_API_KEY=کلید خودت
+AI_MODEL=gemini-3.8-flash
+SECRET_KEY=یک رشته‌ی تصادفی بلند
+```
+
+بعد **Manual Deploy**. بررسی: `https://آدرس-سایت/health` →
+`ai_engine.provider` و `ai_engine.key_configured: true`.
+
+**چرا این کار معمولاً مسئله‌ی ایران را حل می‌کند:** درخواست به گوگل از سرور Render
+(اروپا/آمریکا) بیرون می‌رود، نه از اینترنت تو. مرورگر تو در ایران فقط با سایت خودت
+حرف می‌زند.
+
+**اگر هاست هم داخل ایران است** (یا محلی اجرا می‌کنی)، این‌ها را هم اضافه کن:
+
+```
+AI_PROXY=http://127.0.0.1:10808      # پورت پروکسی خودت (خالی = اتصال مستقیم)
+AI_FALLBACK_TO_MOCK=true             # اگر مدل در دسترس نبود، سایت با موتور دمو کار کند
+```
+
+یا کل درخواست‌ها را به یک سرویس سازگار با OpenAI که در ایران در دسترس است بفرست:
+
+```
+AI_PROVIDER=openai_compat
+AI_BASE_URL=https://api.avalai.ir/v1
+AI_MODEL=نام مدل در آن سرویس
+AI_API_KEY=کلید همان سرویس
+```
+
+راهنمای کامل: `AI-SETUP.md` بخش ۱۰.

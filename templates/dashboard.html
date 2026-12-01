@@ -131,11 +131,21 @@
         <small>نمودار نمرات و مباحث ضعیف</small>
       </a>
     </div>
+    {% if not env_present %}
+    <div class="alert alert-warning" style="margin:12px 0">
+      فایل <code>.env</code> هنوز ساخته نشده؛ برنامه با مقادیر پیش‌فرض کار می‌کند.
+      برای ساختنش: در پوشهٔ پروژه روی <strong>setup-env.bat</strong> دوبار کلیک کن،
+      یا در ترمینال <code>python setup_env.py --key AQ.Ab...</code> را بزن.
+      راهنمای کامل: <code>AI-SETUP.md</code>
+    </div>
+    {% endif %}
     <div class="provider-note">
       موتور هوش مصنوعی فعلی: <strong>{{ ai_engine.label }}</strong>
       {% if not ai_engine.demo %}<code>{{ ai_engine.model }}</code>{% endif %}
       {% if ai_engine.demo %}<span class="tag">حالت دمو — بدون مدل زبانی</span>
       {% elif not ai_engine.key_configured %}<span class="tag tag-warn">کلید API تنظیم نشده — AI_API_KEY را در .env بگذار</span>{% endif %}
+      {% if ai_engine.proxy %}<span class="tag">پروکسی فعال (AI_PROXY)</span>{% endif %}
+      {% if not ai_engine.demo and ai_engine.fallback %}<span class="tag tag-warn">اگر مدل در دسترس نباشد، حالت دمو پاسخ می‌دهد</span>{% endif %}
     </div>
   </section>
 </div>

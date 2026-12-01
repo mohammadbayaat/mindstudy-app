@@ -21,6 +21,10 @@ def test_health(client):
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
 
+def test_health_reports_network_escape_hatches(client):
+    engine = client.get("/health").json()["ai_engine"]
+    assert "proxy" in engine and "fallback" in engine
+
 def test_private_page_redirects_anonymous(client):
     r = client.get("/dashboard", follow_redirects=False)
     assert r.status_code == 303

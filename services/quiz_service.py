@@ -60,11 +60,10 @@ def generate(
         f"[TITLE]\n{document.title}\n[CONTEXT]\n{text}"
     )
 
-    provider = ai_service.get_provider()
-    questions = parse_questions(provider.complete(ai_service.TASK_QUIZ, system, user_content))
+    questions = parse_questions(ai_service.complete(ai_service.TASK_QUIZ, system, user_content))
     if not questions:
         questions = parse_questions(
-            provider.complete(ai_service.TASK_QUIZ, system + RETRY_SYSTEM_SUFFIX, user_content)
+            ai_service.complete(ai_service.TASK_QUIZ, system + RETRY_SYSTEM_SUFFIX, user_content)
         )
     if not questions:
         raise ai_service.AIError(

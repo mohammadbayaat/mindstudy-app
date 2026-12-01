@@ -1,6 +1,6 @@
 from fastapi.templating import Jinja2Templates
 
-from config import BASE_DIR, settings
+from config import BASE_DIR, ENV_FILE, settings
 from services import ai_service, jalali, text_utils
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -16,3 +16,4 @@ templates.env.filters["jdate_short"] = lambda value: jalali.format_jalali(value,
 templates.env.filters["jdatetime"] = lambda value: jalali.format_jalali_datetime(value)
 templates.env.filters["fa_digits"] = jalali.to_fa_digits
 templates.env.filters["hl"] = text_utils.highlight_parts
+templates.env.globals["env_present"] = ENV_FILE.exists()

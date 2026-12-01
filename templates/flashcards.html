@@ -138,7 +138,9 @@ generateBtn && generateBtn.addEventListener('click', async () => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'خطا در ساخت فلش‌کارت');
-    cardStatus.textContent = `${data.created} کارت ساخته شد؛ در حال بازخوانی…`;
+    cardStatus.textContent = data.demo_fallback
+      ? `${data.created} کارت ساخته شد — ⚠ این پاسخ در حالت دمو ساخته شد؛ موتور مدل در دسترس نبود.`
+      : `${data.created} کارت ساخته شد؛ در حال بازخوانی…`;
     window.location.reload();
   } catch (err) {
     cardStatus.textContent = err.message;

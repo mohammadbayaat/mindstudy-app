@@ -32,7 +32,7 @@ def answer_question(
             f"[CONTEXT]\n{context}"
         )
         try:
-            answer = ai_service.get_provider().complete(ai_service.TASK_QA, QA_SYSTEM, user_content)
+            answer = ai_service.complete(ai_service.TASK_QA, QA_SYSTEM, user_content)
         except ai_service.AIError:
             raise
     else:

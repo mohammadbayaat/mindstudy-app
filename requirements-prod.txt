@@ -1,3 +1,2 @@
+# Production: runtime dependencies only (no pytest). Start command uses uvicorn.
 -r requirements.txt
-
-psycopg[binary]>=3.2

@@ -76,7 +76,7 @@ def generate_cards(
         created = flashcard_service.generate(db, document, user, payload.count)
     except ai_service.AIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return {"created": len(created)}
+    return {"created": len(created), "demo_fallback": ai_service.last_fallback()}
 
 @router.post("/flashcards/add")
 def add_card(

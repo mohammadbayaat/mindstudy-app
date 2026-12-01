@@ -103,7 +103,9 @@ async function run(force) {
     body.innerHTML = data.html;
     body.dataset.raw = data.summary;
     copyBtn.hidden = false;
-    statusText.textContent = data.cached ? 'از حافظه خوانده شد.' : 'خلاصه ساخته شد و ذخیره شد.';
+    statusText.textContent = data.demo_fallback
+      ? '⚠ این پاسخ در حالت دمو ساخته شد؛ موتور مدل در دسترس نبود.'
+      : (data.cached ? 'از حافظه خوانده شد.' : 'خلاصه ساخته شد و ذخیره شد.');
   } catch (err) {
     statusText.textContent = err.message;
   } finally {

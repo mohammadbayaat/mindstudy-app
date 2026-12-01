@@ -19,6 +19,15 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE = BASE_DIR / ".env.example"
 TARGET = BASE_DIR / ".env"
 
+def force_utf8_output() -> None:
+    """Windows consoles and pipes default to cp1252, which cannot print Persian text."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 PLACEHOLDER_SECRET = "change-me-to-a-long-random-string"
 MASKED_HINT = "•"
 
@@ -102,7 +111,14 @@ def key_warnings(key: str) -> list[str]:
     return problems
 
 
-def prepare(lines: list[str], key: str, provider: str, model: str) -> list[str]:
+def prepare(
+    lines: list[str],
+    key: str,
+    provider: str,
+    model: str,
+    base_url: str = "",
+    proxy: str = "",
+) -> list[str]:
     values = read_values(lines)
 
     secret = values.get("SECRET_KEY", "")
@@ -115,6 +131,11 @@ def prepare(lines: list[str], key: str, provider: str, model: str) -> list[str]:
         lines = set_value(lines, "AI_API_KEY", key)
     if model:
         lines = set_value(lines, "AI_MODEL", model)
+    if base_url:
+        lines = set_value(lines, "AI_BASE_URL", base_url.rstrip("/"))
+    if proxy:
+        lines = set_value(lines, "AI_PROXY", proxy.rstrip("/"))
+        lines = set_value(lines, "AI_FALLBACK_TO_MOCK", "true")
     return lines
 
 
@@ -144,15 +165,23 @@ def show() -> int:
     print(f"موتور       : {provider} — {PROVIDER_LABELS.get(provider, 'ناشناخته')}")
     print(f"مدل         : {values.get('AI_MODEL', '(خالی)')}")
     print(f"کلید        : {masked(values.get('AI_API_KEY', ''))}")
+    print(f"پروکسی      : {values.get('AI_PROXY', '').strip() or 'ندارد (اتصال مستقیم)'}")
     print(f"SECRET_KEY  : {'تنظیم شده' if len(values.get('SECRET_KEY', '')) >= 24 else 'پیش‌فرض — باید عوض شود'}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_output()
     parser = argparse.ArgumentParser(description="ساخت و به‌روزرسانی فایل .env پروژه MindStudy")
     parser.add_argument("--key", default="", help="کلید API (AIza... یا AQ.Ab... یا sk-or-...)")
     parser.add_argument("--provider", default="", choices=["", "mock", "gemini", "openai_compat"])
     parser.add_argument("--model", default="", help="نام مدل، مثلا gemini-3.8-flash")
+    parser.add_argument(
+        "--base-url", default="", help="آدرس سرویس سازگار با OpenAI، مثلا https://api.avalai.ir/v1"
+    )
+    parser.add_argument(
+        "--proxy", default="", help="پروکسی HTTP برای شبکه‌های محدود، مثلا http://127.0.0.1:10808"
+    )
     parser.add_argument("--show", action="store_true", help="نمایش تنظیمات فعلی (کلید ماسک می‌شود)")
     parser.add_argument("--force", action="store_true", help="ساخت دوباره از .env.example")
     args = parser.parse_args(argv)
@@ -175,7 +204,17 @@ def main(argv: list[str] | None = None) -> int:
     if not provider and key:
         provider = guess_provider(key)
 
-    lines = prepare(base_lines, key, provider, args.model.strip())
+    if args.base_url and not provider:
+        provider = "openai_compat"
+
+    lines = prepare(
+        base_lines,
+        key,
+        provider,
+        args.model.strip(),
+        args.base_url.strip(),
+        args.proxy.strip(),
+    )
     write_env(lines)
     values = read_values(read_lines(TARGET))
 
@@ -185,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  موتور       : {values.get('AI_PROVIDER', 'mock')}")
     print(f"  مدل         : {values.get('AI_MODEL', '(خالی)')}")
     print(f"  کلید        : {masked(values.get('AI_API_KEY', ''))}")
+    print(f"  آدرس سرویس : {values.get('AI_BASE_URL', '(پیش‌فرض)')}")
+    print(f"  پروکسی      : {values.get('AI_PROXY', '').strip() or 'ندارد (اتصال مستقیم)'}")
     print(f"  SECRET_KEY  : {'تازه ساخته شد' if not existed else 'بدون تغییر'}")
     print("")
     if values.get("AI_PROVIDER") == "mock":
@@ -193,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  python setup_env.py --key AQ.Ab...")
     else:
         print("حالا برنامه را ری‌استارت کن و در داشبورد عبارت «Gemini» را ببین.")
+    print("این فایل در ویندوز ممکن است در Explorer دیده نشود؛ برای دیدنش:")
+    print("  Get-ChildItem -Force .env      (در PowerShell)")
     print("این فایل را در گیت‌هاب نگذار (در .gitignore هست).")
     return 0
 

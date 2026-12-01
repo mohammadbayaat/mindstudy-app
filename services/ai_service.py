@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import random
 import re
+import threading
 from typing import Protocol
 
 from config import settings
 from services import text_utils
+
+logger = logging.getLogger("mindstudy")
 
 TASK_SUMMARY = "summary"
 TASK_QA = "qa"
@@ -36,6 +40,39 @@ def _explain_status(status: int, body: str) -> str:
             "(مثلا gemini-3.8-flash)."
         )
     return f"سرویس هوش مصنوعی خطا داد ({status}): {body[:200]}"
+
+
+def build_http_client(timeout: int):
+    import httpx
+
+    proxy = (settings.ai_proxy or "").strip()
+    if not proxy:
+        return httpx.Client(timeout=timeout)
+    try:
+        return httpx.Client(timeout=timeout, proxy=proxy)
+    except TypeError:
+        return httpx.Client(timeout=timeout, proxies=proxy)
+
+NETWORK_HINT = (
+    "اتصال به سرور مدل برقرار نشد (شبکه، فیلترینگ یا قطع اینترنت).\n"
+    "اگر در ایران هستید یکی از این‌ها را انجام دهید:\n"
+    "۱) AI_PROXY را در .env بگذارید: AI_PROXY=http://127.0.0.1:10808 (پورت HTTP پروکسی خودتان)\n"
+    "۲) یا یک سرویس سازگار با OpenAI که در دسترس است معرفی کنید: AI_PROVIDER=openai_compat\n"
+    "   نمونهٔ ایرانی: AI_BASE_URL=https://api.avalai.ir/v1\n"
+    "۳) یا مدل محلی: AI_BASE_URL=http://127.0.0.1:11434/v1 (Ollama)\n"
+    "راهنمای کامل: AI-SETUP.md بخش ۱۰"
+)
+
+def network_error(exc: Exception) -> AIError:
+    logger.warning("ai network error: %s", exc)
+    return AIError(NETWORK_HINT)
+
+def is_network_error(exc: Exception) -> bool:
+    import httpx
+
+    return isinstance(
+        exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.ProxyError)
+    )
 
 class AIProvider(Protocol):
     name: str
@@ -438,6 +475,8 @@ class GeminiProvider:
         if not settings.ai_api_key:
             raise AIError("کلید API تنظیم نشده است. مقدار AI_API_KEY را در فایل .env بگذارید.")
         self._sdk = None
+        if (settings.ai_proxy or "").strip():
+            return
         try:
             from google import genai
         except ImportError:
@@ -485,12 +524,12 @@ class GeminiProvider:
 
         for attempt in range(2):
             try:
-                with httpx.Client(timeout=settings.ai_timeout_seconds) as client:
+                with build_http_client(settings.ai_timeout_seconds) as client:
                     response = client.post(url, json=payload, headers=headers)
             except Exception as exc:
-                raise AIError(
-                    "اتصال به Gemini برقرار نشد. اینترنت یا فایروال را بررسی کنید."
-                ) from exc
+                if is_network_error(exc):
+                    raise network_error(exc) from exc
+                raise AIError(f"درخواست به Gemini ناموفق بود: {exc}") from exc
             if response.status_code == 429 and attempt == 0:
                 time.sleep(1.5)
                 continue
@@ -537,12 +576,12 @@ class OpenAICompatProvider:
 
         for attempt in range(2):
             try:
-                with httpx.Client(timeout=settings.ai_timeout_seconds) as client:
+                with build_http_client(settings.ai_timeout_seconds) as client:
                     resp = client.post(self._url, json=payload, headers=headers)
             except Exception as exc:
-                raise AIError(
-                    "اتصال به سرویس هوش مصنوعی برقرار نشد. آدرس AI_BASE_URL و اینترنت را بررسی کنید."
-                ) from exc
+                if is_network_error(exc):
+                    raise network_error(exc) from exc
+                raise AIError(f"درخواست به سرویس هوش مصنوعی ناموفق بود: {exc}") from exc
             if resp.status_code == 429 and attempt == 0:
                 time.sleep(1.5)
                 continue
@@ -599,6 +638,8 @@ def describe_engine() -> dict:
             "model": settings.ai_model,
             "demo": False,
             "key_configured": has_key,
+            "proxy": bool((settings.ai_proxy or "").strip()),
+            "fallback": settings.ai_fallback_to_mock,
         }
     if provider == "openai_compat":
         return {
@@ -607,6 +648,8 @@ def describe_engine() -> dict:
             "model": settings.ai_model,
             "demo": False,
             "key_configured": has_key,
+            "proxy": bool((settings.ai_proxy or "").strip()),
+            "fallback": settings.ai_fallback_to_mock,
         }
     return {
         "key": "mock",
@@ -614,4 +657,32 @@ def describe_engine() -> dict:
         "model": "—",
         "demo": True,
         "key_configured": False,
+        "proxy": bool((settings.ai_proxy or "").strip()),
+        "fallback": settings.ai_fallback_to_mock,
     }
+
+_fallback_state = threading.local()
+
+def complete(task: str, system: str, user: str) -> str:
+    """Call the configured engine; fall back to the local demo engine on failure."""
+    provider = get_provider()
+    _fallback_state.info = None
+    try:
+        return provider.complete(task, system, user)
+    except AIError as exc:
+        if provider.name == "mock" or not settings.ai_fallback_to_mock:
+            raise
+        logger.warning("ai fallback to demo engine: %s", exc)
+        _fallback_state.info = {
+            "task": task,
+            "reason": str(exc).splitlines()[0],
+        }
+        return MockProvider().complete(task, system, user)
+
+def last_fallback() -> dict | None:
+    return getattr(_fallback_state, "info", None)
+
+def take_fallback() -> dict | None:
+    info = getattr(_fallback_state, "info", None)
+    _fallback_state.info = None
+    return info

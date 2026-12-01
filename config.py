@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     ai_model: str = "gemini-3.8-flash"
     ai_base_url: str = "https://openrouter.ai/api/v1"
     ai_timeout_seconds: int = 60
+    ai_proxy: str = ""
+    ai_fallback_to_mock: bool = True
 
     chunk_size: int = 1200
     chunk_overlap: int = 200

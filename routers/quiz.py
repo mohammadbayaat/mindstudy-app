@@ -74,6 +74,7 @@ def generate_quiz(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     return {
+        "demo_fallback": ai_service.last_fallback(),
         "quiz_id": quiz.id,
         "difficulty": quiz.difficulty,
         "questions": [

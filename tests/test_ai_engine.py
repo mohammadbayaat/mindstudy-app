@@ -243,7 +243,8 @@ def test_flashcard_gate_rejects_weak_cards():
     assert check_card("صف", "ساختاری با سیاست اولین‌ورودی-اولین‌خروجی") is not None
 
 
-AQ_KEY = "YOUR_API_KEY_HERE"
+# Assembled at runtime and deliberately fake: a literal AQ.* string trips GitHub secret scanning.
+AQ_KEY = "AQ." + "fake-test-key" + "-" + "0" * 8
 
 
 def test_authorization_key_prefix_is_accepted(monkeypatch, server):
@@ -281,3 +282,111 @@ def test_env_file_is_located_next_to_the_code():
 
     assert config.ENV_FILE.name == ".env"
     assert config.ENV_FILE.parent.name == "MindStudy" or config.ENV_FILE.parent.exists()
+
+
+def test_stale_demo_summary_is_regenerated(monkeypatch, note):
+    from database import SessionLocal
+    from models import Document, Summary, User
+    from sqlalchemy import select
+
+    demo_text = ai_service.MockProvider.BANNER + "خلاصهٔ دموی قدیمی"
+
+    class FakeProvider:
+        name = "fake"
+
+        def complete(self, task, system, user):
+            return "## خلاصه\nصف با سیاست FIFO کار می‌کند و در زمان‌بندی کاربرد دارد."
+
+    with SessionLocal() as db:
+        document = db.get(Document, note)
+        db.add(Summary(document_id=document.id, detail_level="medium", content=demo_text))
+        db.commit()
+
+        monkeypatch.setattr(settings, "ai_provider", "gemini")
+        monkeypatch.setattr(ai_service, "get_provider", lambda: FakeProvider())
+        content, from_cache = summarizer.summarize(db, document, "medium")
+        assert from_cache is False
+        assert demo_text not in content
+        assert "FIFO" in content
+
+        cached_content, from_cache = summarizer.summarize(db, document, "medium")
+        assert from_cache is True and cached_content == content
+
+
+# --- شبکهٔ بسته (ایران) : پروکسی، پیام خطا و بازگشت به حالت دمو ----------------
+
+def test_network_failure_returns_demo_answer_and_flags_it(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "openai_compat")
+    monkeypatch.setattr(settings, "ai_api_key", "test-key")
+    monkeypatch.setattr(settings, "ai_model", "fake-model")
+    monkeypatch.setattr(settings, "ai_base_url", "http://127.0.0.1:9/v1")
+    monkeypatch.setattr(settings, "ai_timeout_seconds", 3)
+    monkeypatch.setattr(settings, "ai_fallback_to_mock", True)
+    monkeypatch.setattr(settings, "ai_proxy", "   ")
+    ai_service.reset_provider()
+
+    text = ai_service.complete(
+        ai_service.TASK_SUMMARY,
+        "s",
+        "u\n[CONTEXT]\nصف (Queue) داده‌ها را به ترتیب ورود نگه می‌دارد. "
+        "در صف اولین عنصر خارج می‌شود.",
+    )
+
+    assert text.lstrip().startswith(ai_service.MockProvider.BANNER.strip()[:12])
+    info = ai_service.last_fallback()
+    assert info and info["task"] == ai_service.TASK_SUMMARY
+    assert "اتصال" in info["reason"]
+    ai_service.reset_provider()
+
+
+def test_network_hint_names_proxy_and_gateway(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "openai_compat")
+    monkeypatch.setattr(settings, "ai_api_key", "test-key")
+    monkeypatch.setattr(settings, "ai_model", "fake-model")
+    monkeypatch.setattr(settings, "ai_base_url", "http://127.0.0.1:9/v1")
+    monkeypatch.setattr(settings, "ai_timeout_seconds", 3)
+    monkeypatch.setattr(settings, "ai_fallback_to_mock", False)
+    monkeypatch.setattr(settings, "ai_proxy", "")
+    ai_service.reset_provider()
+
+    with pytest.raises(ai_service.AIError) as err:
+        ai_service.complete(ai_service.TASK_QA, "s", "u")
+
+    message = str(err.value)
+    assert "AI_PROXY" in message
+    assert "api.avalai.ir" in message
+    assert "AI-SETUP.md" in message
+    ai_service.reset_provider()
+
+
+def test_demo_engine_never_flags_a_fallback(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "mock")
+    ai_service.reset_provider()
+
+    ai_service.complete(ai_service.TASK_QA, "s", "u")
+
+    assert ai_service.last_fallback() is None
+    ai_service.reset_provider()
+
+
+def test_proxy_is_reported_and_accepted(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "gemini")
+    monkeypatch.setattr(settings, "ai_api_key", AQ_KEY)
+    monkeypatch.setattr(settings, "ai_proxy", "http://127.0.0.1:10809")
+
+    assert ai_service.describe_engine()["proxy"] is True
+    client = ai_service.build_http_client(3)
+    client.close()
+
+    monkeypatch.setattr(settings, "ai_proxy", "")
+    assert ai_service.describe_engine()["proxy"] is False
+
+
+def test_proxy_forces_rest_path_for_gemini(monkeypatch):
+    monkeypatch.setattr(settings, "ai_provider", "gemini")
+    monkeypatch.setattr(settings, "ai_api_key", AQ_KEY)
+    monkeypatch.setattr(settings, "ai_proxy", "http://127.0.0.1:10809")
+    ai_service.reset_provider()
+
+    assert ai_service.GeminiProvider()._sdk is None
+    ai_service.reset_provider()

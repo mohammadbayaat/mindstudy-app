@@ -51,7 +51,8 @@ async def lifespan(app: FastAPI):
         logger.info("schema updated: %s", ", ".join(added))
     if not config.ENV_FILE.exists():
         logger.warning(
-            "no .env file found at %s - copy .env.example to .env and restart", config.ENV_FILE
+            "no .env file found at %s - run: python setup_env.py (or double-click setup-env.bat)",
+            config.ENV_FILE,
         )
     if settings.ai_provider.strip().lower() != "mock" and not settings.ai_api_key.strip():
         logger.warning(

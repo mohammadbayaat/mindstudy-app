@@ -66,7 +66,12 @@ def ask(
     except ai_service.AIError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    return {"answer": answer, "sources": sources, "grounded": grounded}
+    return {
+        "answer": answer,
+        "sources": sources,
+        "grounded": grounded,
+        "demo_fallback": ai_service.last_fallback(),
+    }
 
 @router.get("/api/assistant/history/{document_id}")
 def get_history(
