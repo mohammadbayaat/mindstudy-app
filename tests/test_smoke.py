@@ -198,3 +198,15 @@ def test_tokenizer_handles_zwnj_and_punctuation():
     from services.text_utils import token_set
 
     assert token_set("پیمایش میان‌ترتیب چیست؟") == token_set("پیمایش میان ترتیب")
+
+
+def test_root_answers_200_for_anonymous_visitors(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "ورود" in response.text
+
+
+def test_root_goes_to_dashboard_when_logged_in(auth_client):
+    response = auth_client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/dashboard"

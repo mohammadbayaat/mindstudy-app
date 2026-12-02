@@ -11,9 +11,14 @@ from templates_env import templates
 
 router = APIRouter(tags=["dashboard"])
 
-@router.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse("/dashboard")
+@router.get("/", include_in_schema=False, response_class=HTMLResponse)
+def root(request: Request, db: Session = Depends(get_db)):
+    """Return 200 at "/" so uptime/web checks (and hosting probes) never see a redirect."""
+    from security import get_current_user_optional
+
+    if get_current_user_optional(request, db):
+        return RedirectResponse("/dashboard", status_code=303)
+    return templates.TemplateResponse(request, "login.html", {"next": "/dashboard"})
 
 @router.get("/dashboard", response_class=HTMLResponse)
 def dashboard_page(
