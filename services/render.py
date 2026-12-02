@@ -28,7 +28,8 @@ def md_lite(text: str) -> str:
             if not in_list:
                 out.append("<ul>")
                 in_list = True
-            out.append(f"<li>{re.sub(r'^[-•*]\s+', '', line)}</li>")
+            item = re.sub(r"^[-•*]\s+", "", line)
+            out.append(f"<li>{item}</li>")
         elif line.startswith("&gt; "):
             if in_list:
                 out.append("</ul>")

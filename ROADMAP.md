@@ -406,3 +406,16 @@ re-rank با مدل زبانی روی ۱۰ بخش برتر، و کش‌کردن 
 | اصلاح ۵ | `google-genai` عمداً در Production نصب نمی‌شود؛ کد خودش به REST گوگل برمی‌گردد |
 | اصلاح ۶ | خطای `UnicodeEncodeError: 'charmap'` در ویندوز (هنگام ریدایرکت خروجی) با UTF-8 کردن stdout/stderr در `setup_env.py` و `check_db.py` رفع شد |
 | تست | ۱ تست جدید (کل: **۱۹۵**) — `195 passed, 1 skipped` |
+
+---
+
+## ۲۳. وضعیت پس از مرحله ۲۲ (اپ روی اینفرلو بالا نمی‌آمد: ناسازگاری Python 3.11)
+
+| مورد | نتیجه |
+|---|---|
+| نشانه | اپ با وضعیت Running ولی «background worker · no web address»؛ بدون دامنه و بدون خطای بیلد |
+| علت واقعی (از لاگ زمان اجرا) | `services/render.py:31` → `SyntaxError: f-string expression part cannot include a backslash`؛ گذاشتن `\` داخل `{...}` f-string فقط از Python 3.12 مجاز است و اینفرلو Python 3.11 دارد |
+| چرا محلی دیده نشد | تست‌های محلی روی Python 3.13 اجرا می‌شدند |
+| اصلاح | عبارت `re.sub` به یک متغیر جدا منتقل شد (`item = re.sub(...)` بعد `<li>{item}</li>`) |
+| نگهبان | تست تازهٔ `tests/test_python311_compat.py` + دستور `python -m compileall -q .` در `TESTING.md` بخش ۹ |
+| تأیید | کل تست‌ها روی **هر دو** نسخه: `197 passed, 1 skipped` روی 3.13 و روی 3.11؛ بوت واقعی uvicorn روی 3.11 و پاسخ `/health` |
