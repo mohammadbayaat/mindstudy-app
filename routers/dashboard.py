@@ -3,6 +3,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+import config
+from config import settings
 from database import get_db
 from models import ChatMessage, Document, StudyPlan, User
 from security import get_current_user
@@ -50,6 +52,8 @@ def dashboard_page(
         .limit(5)
     ).all()
 
+    env_present = config.env_configured()
+
     study = planner_service.study_stats(db, user.id)
     today_sessions = planner_service.today_sessions(db, user.id)
     next_plan = db.scalars(
@@ -73,5 +77,6 @@ def dashboard_page(
             "today_sessions": today_sessions,
             "next_plan": next_plan,
             "today": __import__("datetime").date.today(),
+            "env_present": env_present,
         },
     )

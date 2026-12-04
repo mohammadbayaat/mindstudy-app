@@ -80,6 +80,17 @@ class Settings(BaseSettings):
         if not upload.is_absolute():
             object.__setattr__(self, "upload_dir", str((BASE_DIR / upload).resolve()))
 
+def env_configured() -> bool:
+    """True when the app was configured somewhere the user can see.
+
+    Locally that is the .env file; on a managed host the values arrive as real
+    environment variables and there is no .env file to point at, so the
+    dashboard must not nag about the missing file.
+    """
+    if ENV_FILE.exists():
+        return True
+    return bool(settings.ai_api_key.strip()) or settings.ai_provider.strip().lower() != "mock"
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

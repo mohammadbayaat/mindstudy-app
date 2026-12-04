@@ -9,9 +9,9 @@ pydantic-settings>=2.4
 python-dotenv>=1.0
 
 SQLAlchemy>=2.0,<3
-# The remote-SQL driver is optional and intentionally not listed here: managed
-# hosts refuse to deploy when they see it unless you attach their paid add-on.
-# Add the driver back only when DATABASE_URL really points at a remote server.
+# Driver for a hosted SQL server (Neon/Supabase and friends). Keep it: the app
+# imports it whenever DATABASE_URL points at a remote server.
+psycopg[binary]>=3.2
 
 PyJWT>=2.9
 bcrypt>=4.1,<6
@@ -23,4 +23,3 @@ httpx>=0.27
 # Optional, never installed in production:
 # google-genai   -> only used if present; the app falls back to Google's REST API
 # fastembed      -> local semantic search; the app works without it
-psycopg[binary]>=3.2

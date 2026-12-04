@@ -15,13 +15,16 @@
 <body>
 <div class="layout">
 
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="منوی اصلی">
     <div class="brand">
       <div class="brand-logo">M</div>
       <div class="brand-text">
         <strong>{{ app_name }}</strong>
         <span>دستیار مطالعه هوشمند</span>
       </div>
+      <button class="sidebar-close" type="button" onclick="closeNav()" aria-label="بستن منو">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
 
     <nav class="nav">
@@ -75,10 +78,12 @@
       <a class="btn btn-ghost btn-block" href="/logout">خروج از حساب</a>
     </div>
   </aside>
+  <div class="nav-overlay" id="navOverlay" onclick="closeNav()"></div>
 
   <main class="content">
     <header class="topbar">
-      <button class="icon-btn mobile-only" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="منو">
+      <button class="icon-btn mobile-only" id="navToggle" type="button" onclick="toggleNav()"
+              aria-label="باز کردن منو" aria-controls="sidebar" aria-expanded="false">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <div class="page-title">

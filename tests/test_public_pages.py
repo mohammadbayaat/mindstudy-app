@@ -28,3 +28,13 @@ def test_connect_args_match_database_type():
     assert connect_args_for("sqlite:////tmp/x.db") == {"check_same_thread": False}
     assert connect_args_for("postgresql+psycopg://u:p@host:5432/db") == {}
     assert connect_args_for("postgresql://u:p@host/db?sslmode=require") == {}
+
+
+def test_mobile_nav_is_a_closable_drawer(auth_client):
+    """روی موبایل منوی کناری باید کشویی باشد، نه ثابت وسط صفحه."""
+    html = auth_client.get("/dashboard").text
+    assert 'id="navToggle"' in html          # دکمهٔ همبرگری در نوار بالا
+    assert 'id="navOverlay"' in html          # پوشش تیره برای بستن با کلیک بیرون
+    assert "closeNav()" in html               # دکمهٔ ضربدر داخل منو
+    assert "sidebar-close" in html
+    assert 'aria-expanded="false"' in html

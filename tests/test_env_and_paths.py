@@ -68,12 +68,12 @@ def test_app_boots_when_started_from_another_folder(tmp_path, monkeypatch):
 
 
 def test_dashboard_warns_when_env_is_missing(auth_client, monkeypatch):
-    from templates_env import templates
+    import config
 
-    monkeypatch.setitem(templates.env.globals, "env_present", False)
+    monkeypatch.setattr(config, "env_configured", lambda: False)
     html = auth_client.get("/dashboard").text
     assert "فایل <code>.env</code> هنوز ساخته نشده" in html
     assert "setup-env.bat" in html
 
-    monkeypatch.setitem(templates.env.globals, "env_present", True)
+    monkeypatch.setattr(config, "env_configured", lambda: True)
     assert "هنوز ساخته نشده" not in auth_client.get("/dashboard").text
