@@ -20,3 +20,5 @@ httpx>=0.27
 # Optional, never installed in production:
 # google-genai   -> only used if present; the app falls back to Google's REST API
 # fastembed      -> local semantic search; the app works without it
+psycopg[binary]>=3.2
+psycopg[binary]>=3.2
