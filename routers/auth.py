@@ -95,9 +95,9 @@ def register_submit(
     db.commit()
     db.refresh(user)
 
-    response = RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
-    set_auth_cookie(response, create_access_token(user.id, user.token_version))
-    return response
+    # Deliberate: registration does not sign the user in. They go to the login page
+    # and enter the username/password they just chose.
+    return RedirectResponse("/login?registered=1", status_code=status.HTTP_303_SEE_OTHER)
 
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, db: Session = Depends(get_db)):
@@ -105,10 +105,16 @@ def login_page(request: Request, db: Session = Depends(get_db)):
 
     if get_current_user_optional(request, db):
         return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    notice = None
+    if request.query_params.get("registered") == "1":
+        notice = "حساب شما ساخته شد. حالا با نام کاربری و رمز خودتان وارد شوید."
     return templates.TemplateResponse(
         request,
         "login.html",
-        {"next": request.query_params.get("next", "/dashboard")},
+        {
+            "next": request.query_params.get("next", "/dashboard"),
+            "notice": notice,
+        },
     )
 
 @router.post("/login", response_class=HTMLResponse)

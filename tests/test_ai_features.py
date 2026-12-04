@@ -151,6 +151,12 @@ def test_api_hides_other_users_document(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "other", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     r = auth_client.post("/api/assistant/ask", json={"document_id": doc_id, "question": "صف چیست؟"})
     assert r.status_code == 404
     r = auth_client.post("/api/summarizer/run", json={"document_id": doc_id})

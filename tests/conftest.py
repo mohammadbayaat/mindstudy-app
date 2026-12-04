@@ -72,4 +72,9 @@ def auth_client(client):
         },
         follow_redirects=False,
     )
+    client.post(
+        "/login",
+        data={"identifier": "sara", "password": "secret12345", "next": "/dashboard"},
+        follow_redirects=False,
+    )
     return client

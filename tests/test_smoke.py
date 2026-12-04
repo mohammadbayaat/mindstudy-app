@@ -42,8 +42,22 @@ def test_register_login_logout(client):
         },
         follow_redirects=False,
     )
+    assert r.status_code == 303 and r.headers["location"] == "/login?registered=1"
+    assert "mindstudy_token" not in r.headers.get("set-cookie", "")
+
+    # ثبت‌نام لاگین نمی‌کند: داشبورد باید به صفحهٔ ورود برگرداند
+    r = client.get("/dashboard", follow_redirects=False)
+    assert r.status_code == 303 and "/login" in r.headers["location"]
+
+    page = client.get("/login?registered=1")
+    assert "حساب شما ساخته شد" in page.text
+
+    r = client.post(
+        "/login",
+        data={"identifier": "ali", "password": "secret12345", "next": "/dashboard"},
+        follow_redirects=False,
+    )
     assert r.status_code == 303 and r.headers["location"] == "/dashboard"
-    assert "mindstudy_token" in r.cookies or "mindstudy_token" in r.headers.get("set-cookie", "")
 
     r = client.get("/dashboard")
     assert r.status_code == 200 and "علی" in r.text
@@ -151,6 +165,12 @@ def test_user_cannot_touch_other_users_document(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "hacker", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     r = auth_client.post(f"/notes/{doc_id}/delete", follow_redirects=False)
     assert r.status_code == 404
 

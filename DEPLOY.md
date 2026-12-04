@@ -278,3 +278,28 @@ AI_API_KEY=کلید همان سرویس
 «صفحهٔ سالم» نگیرند، اپ را worker حساب می‌کنند و دامنه نمی‌دهند. مسیر `/` در این پروژه
 حالا مستقیم صفحهٔ ورود را با کد **۲۰۰** برمی‌گرداند (قبلاً ریدایرکت به `/dashboard` بود)؛
 کاربر واردشده همچنان به `/dashboard` هدایت می‌شود. `/health` هم ۲۰۰ برمی‌گرداند.
+
+---
+
+## ۱۰) پلن ب: رندر (اگر اینفرلو دامنه نداد)
+
+رندر هم پلن رایگان بدون کارت دارد و ریجن فرانکفورت. مسیر دستی (بدون Blueprint):
+
+1. `render.com` → Sign in with GitHub.
+2. **New +** → **Web Service** → انتخاب ریپو `mindstudy-app` → برنچ `main`.
+3. Name: `mindstudy` · Region: **Frankfurt** · Instance Type: **Free**.
+4. **Build Command:**
+```
+pip install --no-cache-dir --no-compile --only-binary=:all: -r requirements-prod.txt
+```
+5. **Start Command:**
+```
+uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*
+```
+6. Environment → این‌ها را اضافه کن: `SECRET_KEY` (یک رشتهٔ تصادفی)، `AI_PROVIDER=gemini`،
+   `AI_MODEL=gemini-3.5-flash-lite`، `AI_API_KEY` (کلید)، `DATABASE_URL` (نئون)،
+   `UPLOAD_DIR=uploads`، `EMBEDDING_PROVIDER=none`، `PYTHON_VERSION=3.12.7`.
+7. Create Web Service → آدرسی مثل `https://mindstudy.onrender.com` می‌گیری.
+
+**نکتهٔ مهم پلن رایگان رندر:** سرویس بعد از ۱۵ دقیقه بی‌کاری می‌خوابد و اولین درخواست
+حدود ۵۰ ثانیه طول می‌کشد. برای ارائه، ۲ تا ۳ دقیقه قبل سایت را باز کن تا بیدار شود.

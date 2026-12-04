@@ -139,6 +139,12 @@ def test_planner_is_per_user(auth_client):
               "password": "secret12345", "confirm_password": "secret12345"},
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "planner2", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     page = auth_client.get("/planner")
     assert "برنامه خصوصی" not in page.text
     assert auth_client.post("/planner/1/delete", follow_redirects=False).status_code == 404
@@ -184,6 +190,12 @@ def test_summary_export_is_per_user(auth_client, tmp_path):
               "password": "secret12345", "confirm_password": "secret12345"},
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "export2", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     assert auth_client.get(f"/summarizer/export?doc_id={doc_id}").status_code == 404
 
 def test_schedule_without_document_uses_daily_minutes_each_day():

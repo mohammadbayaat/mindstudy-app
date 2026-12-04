@@ -114,6 +114,12 @@ def test_quiz_of_other_user_document_is_404(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "third", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     assert auth_client.post("/api/quiz/generate", json={"document_id": doc_id}).status_code == 404
 
 def test_quiz_page_requires_login(client):
@@ -176,6 +182,12 @@ def test_flashcard_access_is_per_user(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "fourth", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     r = auth_client.post("/flashcards/1/toggle", follow_redirects=False)
     assert r.status_code == 404
     page = auth_client.get("/flashcards")

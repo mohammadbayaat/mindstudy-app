@@ -64,6 +64,11 @@ def test_email_must_be_unique(auth_client):
             },
             follow_redirects=False,
         )
+        auth_client.post(
+            "/login",
+            data={"identifier": username, "password": "secret12345"},
+            follow_redirects=False,
+        )
         if username == "user_a":
             auth_client.get("/logout", follow_redirects=False)
 
@@ -142,6 +147,12 @@ def test_progress_is_per_user(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "fresh", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     r = auth_client.get("/progress")
     assert "هنوز آزمونی نداده‌اید" in r.text
 

@@ -199,6 +199,12 @@ def test_content_search_is_per_user(auth_client, tmp_path):
         },
         follow_redirects=False,
     )
+    auth_client.post(
+        "/login",
+        data={"identifier": "searcher2", "password": "secret12345"},
+        follow_redirects=False,
+    )
+
     assert 'class="hit"' not in auth_client.get("/notes?q=صف").text
 
 def test_dashboard_shows_today_sessions(auth_client):

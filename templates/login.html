@@ -3,6 +3,7 @@
 {% block heading %}خوش برگشتی 👋{% endblock %}
 {% block sub %}برای ادامه وارد حساب کاربری‌ات شو.{% endblock %}
 {% block form %}
+{% if notice %}<div class="alert alert-success">{{ notice }}</div>{% endif %}
 <form method="post" action="/login" class="form">
   <input type="hidden" name="next" value="{{ next or '/dashboard' }}">
   <label class="field">
