@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -40,6 +41,27 @@ class Settings(BaseSettings):
     embedding_weight: float = 0.35
 
     synonym_expansion: bool = True
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def clean_database_url(cls, value: str) -> str:
+        """Repair the small copy/paste mistakes that break SQLAlchemy parsing.
+
+        Managed hosts hand the URL over through a web form: wrapping quotes,
+        a stray newline, the "DATABASE_URL=" label itself, or the legacy
+        postgres:// scheme all end up here. Normalising them beats a crash.
+        """
+        url = "".join(str(value).split())
+        url = url.strip().strip("'\"`\u201c\u201d\u2018\u2019")
+        for label in ("DATABASE_URL=", "POSTGRES_URL="):
+            if url.upper().startswith(label):
+                url = url[len(label) :]
+        lowered = url.lower()
+        for legacy in ("postgres://", "postgresql://"):
+            if lowered.startswith(legacy):
+                url = "postgresql+psycopg://" + url[len(legacy) :]
+                break
+        return url
 
     @property
     def max_upload_bytes(self) -> int:
