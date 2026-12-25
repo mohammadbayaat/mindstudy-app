@@ -42,6 +42,16 @@ class Settings(BaseSettings):
 
     synonym_expansion: bool = True
 
+    # Password reset: link validity + outbound mail (leave SMTP empty to disable mail)
+    public_base_url: str = ""
+    reset_token_minutes: int = 30
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+
     @field_validator("database_url", mode="after")
     @classmethod
     def clean_database_url(cls, value: str) -> str:

@@ -39,6 +39,30 @@ def decode_access_token(token: str) -> tuple[int, int] | None:
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
 
+def create_reset_token(user_id: int, token_version: int = 1) -> str:
+    """A short-lived, single-purpose token for the forgot-password flow."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "ver": token_version,
+        "scope": "pwreset",
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.reset_token_minutes),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+def decode_reset_token(token: str) -> tuple[int, int] | None:
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("scope") != "pwreset":
+        return None
+    try:
+        return int(payload["sub"]), int(payload.get("ver", 1))
+    except (KeyError, ValueError):
+        return None
+
 def get_token_from_request(request: Request) -> str | None:
     token = request.cookies.get(settings.cookie_name)
     if token:

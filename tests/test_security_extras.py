@@ -309,3 +309,116 @@ def test_api_500_returns_json():
         app.router.routes[:] = [
             r for r in app.router.routes if getattr(r, "path", None) != "/api/_test_boom"
         ]
+
+
+def test_forgot_password_is_generic_and_page_loads(client):
+    page = client.get("/forgot-password")
+    assert page.status_code == 200
+    assert "ایمیل" in page.text
+
+    unknown = client.post("/forgot-password", data={"email": "ghost@example.com"})
+    assert unknown.status_code == 200
+    # هیچ سرنخی دربارهٔ وجود یا نبود حساب داده نمی‌شود
+    assert "اگر این ایمیل در سیستم ثبت شده باشد" in unknown.text
+
+
+def test_password_reset_flow_works_and_token_is_single_use(client):
+    from sqlalchemy import select
+
+    from database import SessionLocal
+    from models import User
+    from security import create_reset_token
+
+    client.post(
+        "/register",
+        data={
+            "username": "reset1",
+            "email": "reset1@example.com",
+            "password": "secret12345",
+            "confirm_password": "secret12345",
+        },
+        follow_redirects=False,
+    )
+    with SessionLocal() as db:
+        user = db.scalars(select(User).where(User.username == "reset1")).first()
+        user_id, version = user.id, user.token_version
+    token = create_reset_token(user_id, version)
+
+    page = client.get(f"/reset-password?token={token}")
+    assert page.status_code == 200
+    assert "رمز جدید" in page.text
+
+    done = client.post(
+        "/reset-password",
+        data={"token": token, "password": "brandnew12345", "confirm_password": "brandnew12345"},
+        follow_redirects=False,
+    )
+    assert done.status_code == 303
+    assert done.headers["location"] == "/login?reset=1"
+
+    old = client.post(
+        "/login", data={"identifier": "reset1", "password": "secret12345"}, follow_redirects=False
+    )
+    assert old.status_code == 401
+
+    new = client.post(
+        "/login", data={"identifier": "reset1", "password": "brandnew12345"}, follow_redirects=False
+    )
+    assert new.status_code == 303
+    assert new.headers["location"] == "/dashboard"
+
+    replay = client.post(
+        "/reset-password",
+        data={"token": token, "password": "another12345", "confirm_password": "another12345"},
+        follow_redirects=False,
+    )
+    assert replay.status_code == 400
+
+
+def test_reset_password_rejects_bad_token(client):
+    assert client.get("/reset-password?token=garbage").status_code == 400
+
+    bad = client.post(
+        "/reset-password",
+        data={"token": "garbage", "password": "whatever123", "confirm_password": "whatever123"},
+        follow_redirects=False,
+    )
+    assert bad.status_code == 400
+    assert "نامعتبر" in bad.text
+
+
+def test_reset_password_validates_password_rules(client):
+    from sqlalchemy import select
+
+    from database import SessionLocal
+    from models import User
+    from security import create_reset_token
+
+    client.post(
+        "/register",
+        data={
+            "username": "reset2",
+            "email": "reset2@example.com",
+            "password": "secret12345",
+            "confirm_password": "secret12345",
+        },
+        follow_redirects=False,
+    )
+    with SessionLocal() as db:
+        user = db.scalars(select(User).where(User.username == "reset2")).first()
+        token = create_reset_token(user.id, user.token_version)
+
+    short = client.post(
+        "/reset-password",
+        data={"token": token, "password": "short", "confirm_password": "short"},
+        follow_redirects=False,
+    )
+    assert short.status_code == 400
+    assert "۸" in short.text
+
+    mismatch = client.post(
+        "/reset-password",
+        data={"token": token, "password": "longenough1", "confirm_password": "longenough2"},
+        follow_redirects=False,
+    )
+    assert mismatch.status_code == 400

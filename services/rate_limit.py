@@ -40,6 +40,8 @@ class RateLimiter:
 limiter = RateLimiter()
 
 LOGIN_PER_IDENTIFIER = 5
+RESET_PER_EMAIL = 3
+RESET_PER_IP = 6
 LOGIN_PER_IP = 12
 REGISTER_PER_IP = 6
 
@@ -61,6 +63,16 @@ def guard_login(request, identifier: str) -> tuple[bool, int]:
 
 def guard_register(request) -> tuple[bool, int]:
     return limiter.hit(f"register-ip:{client_ip(request)}", REGISTER_PER_IP)
+
+def guard_password_reset(request, email: str) -> tuple[bool, int]:
+    ip = client_ip(request)
+    ok_ip, retry_ip = limiter.hit(f"reset-ip:{ip}", RESET_PER_IP)
+    if not ok_ip:
+        return False, retry_ip
+    ok_mail, retry_mail = limiter.hit(f"reset-mail:{email.strip().lower()}", RESET_PER_EMAIL)
+    if not ok_mail:
+        return False, retry_mail
+    return True, 0
 
 def clear_login_attempts(identifier: str) -> None:
     limiter.reset(f"login-user:{identifier.strip().lower()}")
